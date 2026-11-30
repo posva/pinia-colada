@@ -1277,14 +1277,11 @@ describe('useInfiniteQuery', () => {
     const { wrapper, query } = mountSimple()
     await flushPromises()
 
-    query.mockImplementationOnce(
-      ({ signal }) =>
-        new Promise((_, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason))
-        }),
-    )
+    const nextPage = Promise.withResolvers<number[]>()
+    query.mockReturnValueOnce(nextPage.promise)
     const loading = wrapper.vm.loadNextPage()
     await wrapper.vm.refetch()
+    nextPage.reject(new Error('aborted'))
     await loading
 
     query.mockClear()
