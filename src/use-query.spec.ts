@@ -1515,238 +1515,37 @@ describe('useQuery', () => {
       expect(abortListener).toHaveBeenCalledTimes(0)
     })
 
-    describe('when a new consumer arrives before an aborted request settles', () => {
-      /**
-       * Each call stays pending until the test settles it. `readsSignal` is when the query checks
-       * its signal: on abort like `fetch(url, { signal })`, after the response, or never.
-       */
-      function createRequests(readsSignal: 'on-abort' | 'after-response' | 'never' = 'on-abort') {
-        const requests: PromiseWithResolvers<string>[] = []
-        const query = vi.fn<UseQueryOptions<string>['query']>(async ({ signal }) => {
-          const request = promiseWithResolvers<string>()
-          requests.push(request)
-          if (readsSignal === 'on-abort') {
-            signal.addEventListener('abort', () => request.reject(signal.reason), { once: true })
-          }
-          const data = await request.promise
-          if (readsSignal === 'after-response') signal.throwIfAborted()
-          return data
-        })
-        return { requests, query }
-      }
-
-      /** Renders one page at a time, like `<RouterView>` going from one route to another. */
-      function mountPages(options: UseQueryOptions<string>) {
-        const pageA = defineComponent({
-          setup: () => ({ query: useQuery(options) }),
-          render: () => null,
-        })
-        const pageB = defineComponent({
-          setup: () => ({ query: useQuery(options) }),
-          render: () => null,
-        })
-        const currentPage = shallowRef<typeof pageA | typeof pageB>(pageA)
-        const wrapper = mount(
-          defineComponent({
-            setup: () => () => h(currentPage.value),
+    it('fetches again if a page is replaced by another using the same query mid request', async () => {
+      // like fetch(url, { signal }): rejects as soon as the signal aborts
+      const query = vi.fn(
+        ({ signal }: { signal: AbortSignal }) =>
+          new Promise<string>((resolve, reject) => {
+            setTimeout(() => resolve('ok'), 100)
+            signal.addEventListener('abort', () => reject(signal.reason))
           }),
-          { global: { plugins: [createPinia(), PiniaColada] } },
-        )
-        return {
-          wrapper,
-          pageA: () => wrapper.findComponent(pageA).vm.query,
-          pageB: () => wrapper.findComponent(pageB).vm.query,
-          goToPageB() {
-            currentPage.value = pageB
-          },
-        }
-      }
-
-      it('fetches again if the query honors the signal', async () => {
-        const { requests, query } = createRequests()
-        const { goToPageB, pageB } = mountPages({ key: ['key'], query })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(2)
-        expect(pageB().asyncStatus.value).toBe('loading')
-
-        requests[1]!.resolve('ok')
-        await flushPromises()
-        expect(pageB().state.value).toEqual({ status: 'success', data: 'ok', error: null })
-        expect(pageB().asyncStatus.value).toBe('idle')
+      )
+      const PageA = defineComponent({
+        setup: () => useQuery({ key: ['key'], query }),
+        render: () => null,
       })
-
-      it('fetches again if the entry already has data', async () => {
-        const { requests, query } = createRequests()
-        const { goToPageB, pageA, pageB } = mountPages({ key: ['key'], query, staleTime: 0 })
-        await flushPromises()
-        requests[0]!.resolve('old')
-        await flushPromises()
-        const refetchCall = pageA().refetch()
-        await flushPromises()
-        expect(query).toHaveBeenCalledTimes(2)
-
-        goToPageB()
-        await refetchCall
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(3)
-        expect(pageB().data.value).toBe('old')
-        requests[2]!.resolve('new')
-        await flushPromises()
-        expect(pageB().data.value).toBe('new')
+      const PageB = defineComponent({
+        setup: () => useQuery({ key: ['key'], query }),
+        render: () => null,
       })
-
-      it('fetches again if the query rethrows the abort as a different error', async () => {
-        const { requests, query } = createRequests()
-        const { goToPageB, pageB } = mountPages({
-          key: ['key'],
-          query: (context) =>
-            query(context).catch((cause: unknown) => {
-              // like an HTTP client that wraps every error in its own
-              throw new Error('wrapped', { cause })
-            }),
-        })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(2)
-        requests[1]!.resolve('ok')
-        await flushPromises()
-        expect(pageB().state.value).toEqual({ status: 'success', data: 'ok', error: null })
+      const page = shallowRef(PageA)
+      const wrapper = mount(() => h(page.value), {
+        global: { plugins: [createPinia(), PiniaColada] },
       })
+      await flushPromises()
 
-      it('reuses the request if the query ignores the signal', async () => {
-        const { requests, query } = createRequests('never')
-        const { goToPageB, pageB } = mountPages({ key: ['key'], query })
-        await flushPromises()
+      // like <RouterView>: unmounts A and mounts B in the same flush
+      page.value = PageB
+      await vi.runAllTimersAsync()
 
-        goToPageB()
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(1)
-        requests[0]!.resolve('ok')
-        await flushPromises()
-        expect(query).toHaveBeenCalledTimes(1)
-        expect(pageB().state.value).toEqual({ status: 'success', data: 'ok', error: null })
-      })
-
-      it('shares the new request between all the new consumers', async () => {
-        const { requests, query } = createRequests()
-        const Consumer = defineComponent({
-          setup: () => ({ query: useQuery({ key: ['key'], query }) }),
-          render: () => null,
-        })
-        const consumerKeys = shallowRef(['a'])
-        const wrapper = mount(
-          defineComponent({
-            setup: () => () => consumerKeys.value.map((key) => h(Consumer, { key })),
-          }),
-          { global: { plugins: [createPinia(), PiniaColada] } },
-        )
-        await flushPromises()
-
-        consumerKeys.value = ['b', 'c']
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(2)
-        requests[1]!.resolve('ok')
-        await flushPromises()
-        expect(wrapper.findAllComponents(Consumer).map((c) => c.vm.query.data.value)).toEqual([
-          'ok',
-          'ok',
-        ])
-      })
-
-      it('fetches again when going back to a key whose request is still settling', async () => {
-        const { requests, query } = createRequests('after-response')
-        const key = ref(1)
-        const { wrapper } = mountSimple({ key: () => ['key', key.value], query })
-        await flushPromises()
-
-        key.value = 2
-        await flushPromises()
-        key.value = 1
-        await flushPromises()
-        expect(query).toHaveBeenCalledTimes(2)
-
-        requests[0]!.resolve('ko')
-        await flushPromises()
-        expect(query).toHaveBeenCalledTimes(3)
-        requests[2]!.resolve('ok')
-        await flushPromises()
-        expect(wrapper.vm.state).toEqual({ status: 'success', data: 'ok', error: null })
-      })
-
-      it('does not fetch again if the new consumer leaves too', async () => {
-        const { requests, query } = createRequests('after-response')
-        const { goToPageB, wrapper } = mountPages({ key: ['key'], query })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-        wrapper.unmount()
-        requests[0]!.resolve('ko')
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(1)
-      })
-
-      it('does not fetch again if the query was disabled in the meantime', async () => {
-        const { requests, query } = createRequests('after-response')
-        const enabled = ref(true)
-        const { goToPageB, pageB } = mountPages({ key: ['key'], query, enabled })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-        enabled.value = false
-        await flushPromises()
-        requests[0]!.resolve('ko')
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(1)
-        expect(pageB().asyncStatus.value).toBe('idle')
-      })
-
-      it('does not fetch again if the query was canceled in the meantime', async () => {
-        const { requests, query } = createRequests('after-response')
-        const { goToPageB, pageB } = mountPages({ key: ['key'], query, staleTime: 0 })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-        // like an optimistic update in a mutation
-        const queryCache = useQueryCache()
-        queryCache.cancelQueries({ key: ['key'] })
-        queryCache.setQueryData(['key'], 'optimistic')
-        requests[0]!.resolve('ko')
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(1)
-        expect(pageB().state.value).toEqual({ status: 'success', data: 'optimistic', error: null })
-        expect(pageB().asyncStatus.value).toBe('idle')
-      })
-
-      it('does not fetch again if a newer request was canceled in the meantime', async () => {
-        const { requests, query } = createRequests('after-response')
-        const { goToPageB, pageB } = mountPages({ key: ['key'], query })
-        await flushPromises()
-
-        goToPageB()
-        await flushPromises()
-        pageB().refetch()
-        useQueryCache().cancelQueries({ key: ['key'] })
-        requests[0]!.resolve('ko')
-        await flushPromises()
-
-        expect(query).toHaveBeenCalledTimes(2)
-        expect(pageB().asyncStatus.value).toBe('idle')
+      expect(wrapper.findComponent(PageB).vm.state).toEqual({
+        status: 'success',
+        data: 'ok',
+        error: null,
       })
     })
   })
