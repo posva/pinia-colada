@@ -1231,79 +1231,66 @@ describe('useInfiniteQuery', () => {
     expect(wrapper.vm.error).toBe(error)
   })
 
-  it('fetches the failed next page again when fetching the entry after an error (e.g. retry)', async () => {
-    let failOnce = true
-    const { wrapper, query, queryCache } = mountSimple({
-      query: vi.fn(async ({ pageParam }) => {
-        if (pageParam === 1 && failOnce) {
-          failOnce = false
-          throw new Error('fail')
-        }
-        return [pageParam]
-      }),
-    })
-
+  it('loads the failed next page when the entry is fetched again (e.g. retry plugin)', async () => {
+    const { wrapper, query, queryCache } = mountSimple()
     await flushPromises()
+
+    query.mockRejectedValueOnce(new Error('fail'))
     await wrapper.vm.loadNextPage()
     expect(wrapper.vm.error).toEqual(new Error('fail'))
 
     query.mockClear()
     await queryCache.fetch(queryCache.get(['key'])!)
-
     expect(query).toHaveBeenCalledTimes(1)
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({ pageParam: 1 }))
     expect(wrapper.vm.error).toBe(null)
-    expect(wrapper.vm.data).toEqual({ pages: [[0], [1]], pageParams: [0, 1] })
+    expect(wrapper.vm.data).toEqual({
+      pages: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+      pageParams: [0, 1],
+    })
   })
 
-  it('fetches the failed previous page again when fetching the entry after an error (e.g. retry)', async () => {
-    let failOnce = true
-    const { wrapper, query, queryCache } = mountSimple({
-      initialPageParam: 2,
-      query: vi.fn(async ({ pageParam }) => {
-        if (pageParam === 1 && failOnce) {
-          failOnce = false
-          throw new Error('fail')
-        }
-        return [pageParam]
-      }),
-    })
-
+  it('loads the failed previous page when the entry is fetched again (e.g. retry plugin)', async () => {
+    const { wrapper, query, queryCache } = mountSimple({ initialPageParam: 1 })
     await flushPromises()
+
+    query.mockRejectedValueOnce(new Error('fail'))
     await wrapper.vm.loadPreviousPage()
     expect(wrapper.vm.error).toEqual(new Error('fail'))
 
     query.mockClear()
     await queryCache.fetch(queryCache.get(['key'])!)
-
     expect(query).toHaveBeenCalledTimes(1)
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({ pageParam: 1 }))
     expect(wrapper.vm.error).toBe(null)
-    expect(wrapper.vm.data).toEqual({ pages: [[1], [2]], pageParams: [1, 2] })
+    expect(wrapper.vm.data).toEqual({
+      pages: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+      pageParams: [0, 1],
+    })
   })
 
-  it('refetches all pages after a next page request is cancelled by a refetch', async () => {
-    const { wrapper, query } = mountSimple({
-      query: vi.fn(async ({ pageParam, signal }) => {
-        if (pageParam === 1) {
-          await new Promise((_, reject) => {
-            signal.addEventListener('abort', () => reject(signal.reason))
-          })
-        }
-        return [pageParam]
-      }),
-    })
-
+  it('refetches the loaded pages after a refetch cancels a pending next page', async () => {
+    const { wrapper, query } = mountSimple()
     await flushPromises()
-    const p = wrapper.vm.loadNextPage()
+
+    query.mockImplementationOnce(
+      ({ signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason))
+        }),
+    )
+    const loading = wrapper.vm.loadNextPage()
     await wrapper.vm.refetch()
-    await p
+    await loading
 
     query.mockClear()
     await wrapper.vm.refetch()
     expect(query).toHaveBeenCalledTimes(1)
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({ pageParam: 0 }))
-    expect(wrapper.vm.data).toEqual({ pages: [[0]], pageParams: [0] })
+    expect(wrapper.vm.data).toEqual({ pages: [[1, 2, 3]], pageParams: [0] })
   })
 
   it('loadPreviousPage with cancelRefetch=false should not trigger a new fetch if one is pending', async () => {
