@@ -1,3 +1,27 @@
+# [2.0.0](https://github.com/posva/pinia-colada/compare/v1.4.9...v2.0.0) (2026-11-30)
+
+- fix!: invalidateQueries no longer rejects on refetch errors (#673) ([5f8ec6f](https://github.com/posva/pinia-colada/commit/5f8ec6fb3d8747cde64bf431ed3bc9d4144fa87e)), closes [#673](https://github.com/posva/pinia-colada/issues/673) [#672](https://github.com/posva/pinia-colada/issues/672)
+
+### Bug Fixes
+
+- **infinite:** recompute pages when data changes ([#680](https://github.com/posva/pinia-colada/issues/680)) ([88bb7ae](https://github.com/posva/pinia-colada/commit/88bb7ae12605c79810bc164509d61d7b58634d51)), closes [#677](https://github.com/posva/pinia-colada/issues/677)
+- **infinite:** retry the failed page instead of refetching loaded pages ([#686](https://github.com/posva/pinia-colada/issues/686)) ([fecf99f](https://github.com/posva/pinia-colada/commit/fecf99fdc19d4c25fd6be3b76f49ad9ee69361fc))
+- keep undefined initialValue in streamedMutation ([062f8f0](https://github.com/posva/pinia-colada/commit/062f8f0f271cc6abb762c98329291efed061ae25))
+- refetch when a reused aborted request rejects ([#683](https://github.com/posva/pinia-colada/issues/683)) ([c502331](https://github.com/posva/pinia-colada/commit/c502331318cc7c31268e0968a4390762f7c5095d))
+
+### Features
+
+- abort streamed mutations on cancel ([b25bf0d](https://github.com/posva/pinia-colada/commit/b25bf0dcd966ad35c02b4aec36563c626eb89fad))
+- add signal and cancel() to mutations ([25b0fa3](https://github.com/posva/pinia-colada/commit/25b0fa314032eb8875e7a4da5ee811b83ab875f6))
+- add streamedMutation() ([e8d7a41](https://github.com/posva/pinia-colada/commit/e8d7a41c486406ec171e51382f23635ce04d603b))
+- add streamedQuery() ([#692](https://github.com/posva/pinia-colada/issues/692)) ([e3f4955](https://github.com/posva/pinia-colada/commit/e3f49557fc6937749f7ebbff76b831295915c0de))
+- pass mutationCache to the mutation context ([660b9e1](https://github.com/posva/pinia-colada/commit/660b9e1c06a2c69b8dbbd72891512d9d66b32790))
+- warn when defineQuery() is called inside another defineQuery() ([#690](https://github.com/posva/pinia-colada/issues/690)) ([4533a59](https://github.com/posva/pinia-colada/commit/4533a592d43676b10049f8b32a3daea58e04eb9d)), closes [#689](https://github.com/posva/pinia-colada/issues/689)
+
+### BREAKING CHANGES
+
+- `queryCache.invalidateQueries()` resolves even if a refetch fails. If you were relying on the rejection of `invalidateQueries()`, await it and read the error from the query state, or call `queryCache.fetch()` on `getEntries()` to get rejections. Otherwise, this shouldn't impact you.
+
 ## [1.4.9](https://github.com/posva/pinia-colada/compare/v1.4.8...v1.4.9) (2026-10-30)
 
 ### Bug Fixes
