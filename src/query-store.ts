@@ -666,7 +666,9 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
       }
 
       if (entry.state.value.error || entry.stale) {
-        return entry.pending?.refreshCall ?? fetch(entry, options)
+        return entry.pending && !entry.pending.abortController.signal.aborted
+          ? entry.pending.refreshCall
+          : fetch(entry, options)
       }
 
       return entry.state.value

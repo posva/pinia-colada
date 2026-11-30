@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, createApp, defineComponent, isRef, nextTick, ref } from 'vue'
+import { computed, createApp, defineComponent, h, isRef, nextTick, ref, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import { delay, isSpy, mockConsoleError, mockWarn, promiseWithResolvers } from '@posva/test-utils'
 import { PiniaColada } from './pinia-colada'
@@ -1513,6 +1513,40 @@ describe('useQuery', () => {
       // The abort listener from the first (already succeeded) query
       // should NOT have been called
       expect(abortListener).toHaveBeenCalledTimes(0)
+    })
+
+    it('fetches again if a page is replaced by another using the same query mid request', async () => {
+      // like fetch(url, { signal }): rejects as soon as the signal aborts
+      const query = vi.fn(
+        ({ signal }: { signal: AbortSignal }) =>
+          new Promise<string>((resolve, reject) => {
+            setTimeout(() => resolve('ok'), 100)
+            signal.addEventListener('abort', () => reject(signal.reason))
+          }),
+      )
+      const PageA = defineComponent({
+        setup: () => useQuery({ key: ['key'], query }),
+        render: () => null,
+      })
+      const PageB = defineComponent({
+        setup: () => useQuery({ key: ['key'], query }),
+        render: () => null,
+      })
+      const page = shallowRef(PageA)
+      const wrapper = mount(() => h(page.value), {
+        global: { plugins: [createPinia(), PiniaColada] },
+      })
+      await flushPromises()
+
+      // like <RouterView>: unmounts A and mounts B in the same flush
+      page.value = PageB
+      await vi.runAllTimersAsync()
+
+      expect(wrapper.findComponent(PageB).vm.state).toEqual({
+        status: 'success',
+        data: 'ok',
+        error: null,
+      })
     })
   })
 
