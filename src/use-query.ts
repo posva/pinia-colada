@@ -134,8 +134,10 @@ export function useQuery<
   const optionDefaults = useQueryOptions()
   const hasCurrentInstance = getCurrentInstance()
   const defineQueryEntry = currentDefineQueryEntry
+  const owner = hasCurrentInstance || getCurrentScope()
   // defineQuery() tracks each caller. Its shared setup must not track the first caller here.
-  const consumer = defineQueryEntry ? undefined : hasCurrentInstance || getCurrentScope()
+  // Wrap the owner so that each call in the same owner is tracked separately.
+  const consumer = defineQueryEntry || !owner ? undefined : { owner }
   const isPaused = defineQueryEntry?.[3]
 
   const options = computed<UseQueryOptionsWithDefaults<TData, TError, TDataInitial>>(
