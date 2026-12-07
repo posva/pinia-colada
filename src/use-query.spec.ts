@@ -2320,6 +2320,28 @@ describe('useQuery', () => {
       const cacheClient = useQueryCache()
       expect(cacheClient.caches.size).toBe(1)
     })
+
+    // https://github.com/posva/pinia-colada/issues/696
+    it('keeps the entry active when another query in the same component changes key', async () => {
+      const id = ref(1)
+      const query = vi.fn(async () => 42)
+      mount(
+        defineComponent({
+          render: () => null,
+          setup() {
+            useQuery({ key: ['todos', 1], query })
+            useQuery({ key: () => ['todos', id.value], query })
+          },
+        }),
+        { global: { plugins: [createPinia(), PiniaColada] } },
+      )
+      await flushPromises()
+
+      id.value = 2
+      await flushPromises()
+
+      expect(useQueryCache().get(['todos', 1])?.active).toBe(true)
+    })
   })
 
   describe('hydration', () => {
