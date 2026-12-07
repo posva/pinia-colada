@@ -1,3 +1,9 @@
+## [2.0.1](https://github.com/posva/pinia-colada/compare/v2.0.0...v2.0.1) (2026-12-07)
+
+### Bug Fixes
+
+- track each useQuery call separately ([#697](https://github.com/posva/pinia-colada/issues/697)) ([4fb56cb](https://github.com/posva/pinia-colada/commit/4fb56cb50e055306a9223ae163dac926d97f6000)), closes [#696](https://github.com/posva/pinia-colada/issues/696)
+
 # [2.0.0](https://github.com/posva/pinia-colada/compare/v1.4.9...v2.0.0) (2026-11-30)
 
 - fix!: invalidateQueries no longer rejects on refetch errors (#673) ([5f8ec6f](https://github.com/posva/pinia-colada/commit/5f8ec6fb3d8747cde64bf431ed3bc9d4144fa87e)), closes [#673](https://github.com/posva/pinia-colada/issues/673) [#672](https://github.com/posva/pinia-colada/issues/672)
