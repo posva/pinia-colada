@@ -186,8 +186,8 @@ export interface UseQueryEntry<
 export let currentDefineQueryEntry: DefineQueryEntry | undefined | null
 
 /**
- * Identifies one use of an entry. Defined queries wrap their Vue owner so
- * calls in the same scope can be tracked separately.
+ * Identifies one use of an entry. `useQuery()` and `defineQuery()` wrap their
+ * Vue owner so calls in the same scope can be tracked separately.
  *
  * @internal
  */
