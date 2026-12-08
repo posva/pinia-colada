@@ -38,7 +38,7 @@
     "prepack": "tsdown"
   },
   "dependencies": {
-    "@nuxt/kit": "^4.7.0"
+    "@nuxt/kit": "^4.7.1"
   },
   "peerDependencies": {
     "@pinia/colada": "workspace:>=",
@@ -52,14 +52,14 @@
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "2.0.0-alpha.1",
-    "@nuxt/schema": "^4.7.0",
+    "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
     "@pinia/colada": "workspace:*",
     "@pinia/colada-devtools": "workspace:^",
     "@pinia/nuxt": "^1.0.3",
-    "nuxi": "^4.1.0",
-    "nuxt": "^4.7.0",
-    "playwright-core": "^1.65.1",
+    "nuxi": "^4.1.1",
+    "nuxt": "^4.7.1",
+    "playwright-core": "^1.65.2",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
     "vue-tsc": "^3.4.1"
