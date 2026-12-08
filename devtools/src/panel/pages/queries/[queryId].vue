@@ -137,9 +137,7 @@ const handleValueUpdate = (path: NestedValuePath, value: unknown) => {
             class="grid grid-cols-[auto_1fr] gap-x-2"
             title="How many components and effects are using this query"
           >
-            <span
-              >Observers: <span class="font-bold">{{ selectedQuery.deps.length }}</span></span
-            >
+            <span>Observers: <span class="font-bold">{{ selectedQuery.deps.length }}</span></span>
           </p>
 
           <p
