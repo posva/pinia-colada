@@ -62,6 +62,6 @@
     "playwright-core": "^1.65.1",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.1"
   }
 }
