@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",
-    "@nuxt/module-builder": "2.0.0-alpha.1",
+    "@nuxt/module-builder": "2.0.0-alpha.2",
     "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
     "@pinia/colada": "workspace:*",
