@@ -74,7 +74,7 @@
     "@ast-grep/cli": "^0.51.3",
     "@clack/prompts": "npm:@posva/clack-prompts@^1.2.2",
     "@pinia/colada": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@posva/test-utils": "workspace:*",
     "@shikijs/vitepress-twoslash": "^4.6.0",
     "@size-limit/esbuild-why": "^14.3.0",
