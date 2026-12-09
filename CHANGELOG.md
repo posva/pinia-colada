@@ -1,3 +1,9 @@
+## [2.0.2](https://github.com/posva/pinia-colada/compare/v2.0.1...v2.0.2) (2026-12-09)
+
+### Bug Fixes
+
+- **infinite-query:** refetch all pages even after a failed fetch ([#700](https://github.com/posva/pinia-colada/issues/700)) ([8f2ff20](https://github.com/posva/pinia-colada/commit/8f2ff202be1ddde43434b34aae1f720dbb2aab5b)), closes [#699](https://github.com/posva/pinia-colada/issues/699)
+
 ## [2.0.1](https://github.com/posva/pinia-colada/compare/v2.0.0...v2.0.1) (2026-12-07)
 
 ### Bug Fixes

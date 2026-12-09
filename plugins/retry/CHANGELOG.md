@@ -1,3 +1,9 @@
+## [1.0.4](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-retry%401.0.3...%40pinia%2Fcolada-plugin-retry%401.0.4) (2026-12-09)
+
+### Bug Fixes
+
+- **infinite-query:** refetch all pages even after a failed fetch ([#700](https://github.com/posva/pinia-colada/issues/700)) ([8f2ff20](https://github.com/posva/pinia-colada/commit/8f2ff202be1ddde43434b34aae1f720dbb2aab5b)), closes [#699](https://github.com/posva/pinia-colada/issues/699)
+
 ## [1.0.3](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-retry%401.0.2...%40pinia%2Fcolada-plugin-retry%401.0.3) (2026-09-28)
 
 ### Bug Fixes
