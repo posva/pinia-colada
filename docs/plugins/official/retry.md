@@ -62,6 +62,15 @@ useQuery({
 - Retries stop if the query becomes inactive or disabled.
 - If you trigger multiple fetches quickly, the plugin avoids retrying outdated work.
 
+## Infinite queries
+
+With [`useInfiniteQuery()`](../../guide/infinite-queries.md), a retry repeats the same work as the failed fetch:
+
+- If `loadNextPage()` or `loadPreviousPage()` fails, only that page is loaded again.
+- If a refetch fails, all the loaded pages are reloaded again.
+
+A manual refetch cancels the pending retry and reloads all the loaded pages.
+
 ## Links
 
 - API reference: [/api/plugins/retry](/api/plugins/retry/src/functions/PiniaColadaRetry.html)

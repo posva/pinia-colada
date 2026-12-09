@@ -105,7 +105,8 @@ export function PiniaColadaRetry(
           updateDevtoolsState(cacheEntry)
         }
       } else if (name === 'fetch') {
-        const [queryEntry] = args
+        // replayed on retries (e.g. infinite queries pass the page to load)
+        const [queryEntry, fetchOptions] = args
         const localOptions = queryEntry.options?.retry
 
         const options = {
@@ -176,7 +177,7 @@ export function PiniaColadaRetry(
                 }
                 // NOTE: we could add some default error handler
                 isInternalCall = true
-                Promise.resolve(queryCache.fetch(queryEntry)).catch(
+                Promise.resolve(queryCache.fetch(queryEntry, fetchOptions)).catch(
                   process.env.NODE_ENV !== 'test' ? console.error : () => {},
                 )
                 isInternalCall = false

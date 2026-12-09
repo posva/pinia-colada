@@ -2,7 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createPinia } from 'pinia'
-import { useQuery, PiniaColada, useQueryCache } from '@pinia/colada'
+import { useInfiniteQuery, useQuery, PiniaColada, useQueryCache } from '@pinia/colada'
 import type { UseQueryOptions } from '@pinia/colada'
 import { PiniaColadaRetry } from './retry'
 
@@ -748,5 +748,84 @@ describe('Pinia Colada Retry Plugin', () => {
 
     await flushPromises()
     expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  describe('infinite queries', () => {
+    function mountInfinite() {
+      const query = vi.fn(async ({ pageParam }: { pageParam: number }) => [pageParam])
+      const wrapper = mount(
+        defineComponent({
+          template: '<div></div>',
+          setup() {
+            return useInfiniteQuery({
+              key: ['key'],
+              query,
+              initialPageParam: 1,
+              getNextPageParam: (_lastPage, _pages, lastPageParam) => lastPageParam + 1,
+              getPreviousPageParam: (_firstPage, _pages, firstPageParam) =>
+                firstPageParam > 0 ? firstPageParam - 1 : null,
+            })
+          },
+        }),
+        {
+          global: {
+            plugins: [
+              createPinia(),
+              [PiniaColada, { plugins: [PiniaColadaRetry(RETRY_OPTIONS_DEFAULTS)] }],
+            ],
+          },
+        },
+      )
+      return { wrapper, query }
+    }
+
+    it.each([
+      ['loadNextPage', { pages: [[1], [2]], pageParams: [1, 2] }],
+      ['loadPreviousPage', { pages: [[0], [1]], pageParams: [0, 1] }],
+    ] as const)('retries only the page of a failed %s()', async (method, data) => {
+      const { wrapper, query } = mountInfinite()
+      await flushPromises()
+
+      query.mockRejectedValueOnce(new Error('ko'))
+      await wrapper.vm[method]()
+
+      vi.advanceTimersByTime(RETRY_OPTIONS_DEFAULTS.delay)
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(3)
+      expect(wrapper.vm.data).toEqual(data)
+    })
+
+    it('retries a failed refetch from the first page', async () => {
+      const { wrapper, query } = mountInfinite()
+      await flushPromises()
+      await wrapper.vm.loadNextPage()
+
+      query.mockClear()
+      query.mockRejectedValueOnce(new Error('ko'))
+      await wrapper.vm.refetch()
+
+      vi.advanceTimersByTime(RETRY_OPTIONS_DEFAULTS.delay)
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(3)
+      expect(wrapper.vm.data).toEqual({ pages: [[1], [2]], pageParams: [1, 2] })
+    })
+
+    it('reloads every page on refetch() while a page retry is pending', async () => {
+      const { wrapper, query } = mountInfinite()
+      await flushPromises()
+
+      query.mockRejectedValueOnce(new Error('ko'))
+      await wrapper.vm.loadNextPage()
+
+      query.mockClear()
+      await wrapper.vm.refetch()
+      vi.advanceTimersByTime(RETRY_OPTIONS_DEFAULTS.delay)
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(1)
+      expect(wrapper.vm.data).toEqual({ pages: [[1]], pageParams: [1] })
+    })
   })
 })

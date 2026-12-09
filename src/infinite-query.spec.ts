@@ -1231,47 +1231,29 @@ describe('useInfiniteQuery', () => {
     expect(wrapper.vm.error).toBe(error)
   })
 
-  it('loads the failed next page when the entry is fetched again (e.g. retry plugin)', async () => {
-    const { wrapper, query, queryCache } = mountSimple()
-    await flushPromises()
+  it.each(['loadNextPage', 'loadPreviousPage'] as const)(
+    'reloads every page on refetch() after a failed %s()',
+    async (method) => {
+      const { wrapper, query } = mountSimple({ initialPageParam: 1 })
+      await flushPromises()
+      await wrapper.vm.loadNextPage()
+      query.mockRejectedValueOnce(new Error('fail'))
+      await wrapper.vm[method]()
 
-    query.mockRejectedValueOnce(new Error('fail'))
-    await wrapper.vm.loadNextPage()
-    expect(wrapper.vm.error).toEqual(new Error('fail'))
+      query.mockClear()
+      await wrapper.vm.refetch()
 
-    query.mockClear()
-    await queryCache.fetch(queryCache.get(['key'])!)
-    expect(query).toHaveBeenCalledTimes(1)
-    expect(wrapper.vm.error).toBe(null)
-    expect(wrapper.vm.data).toEqual({
-      pages: [
-        [1, 2, 3],
-        [4, 5, 6],
-      ],
-      pageParams: [0, 1],
-    })
-  })
-
-  it('loads the failed previous page when the entry is fetched again (e.g. retry plugin)', async () => {
-    const { wrapper, query, queryCache } = mountSimple({ initialPageParam: 1 })
-    await flushPromises()
-
-    query.mockRejectedValueOnce(new Error('fail'))
-    await wrapper.vm.loadPreviousPage()
-    expect(wrapper.vm.error).toEqual(new Error('fail'))
-
-    query.mockClear()
-    await queryCache.fetch(queryCache.get(['key'])!)
-    expect(query).toHaveBeenCalledTimes(1)
-    expect(wrapper.vm.error).toBe(null)
-    expect(wrapper.vm.data).toEqual({
-      pages: [
-        [1, 2, 3],
-        [4, 5, 6],
-      ],
-      pageParams: [0, 1],
-    })
-  })
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(wrapper.vm.error).toBe(null)
+      expect(wrapper.vm.data).toEqual({
+        pages: [
+          [4, 5, 6],
+          [7, 8, 9],
+        ],
+        pageParams: [1, 2],
+      })
+    },
+  )
 
   it('refetches the loaded pages after a refetch cancels a pending next page', async () => {
     const { wrapper, query } = mountSimple()

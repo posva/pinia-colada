@@ -155,7 +155,8 @@ export interface UseInfiniteQueryReturn<
   hasNextPage: ShallowRef<boolean>
 
   /**
-   * Load the next page of data.
+   * Load the next page of data. If it fails, call it again to load the same
+   * page: a refetch reloads only the pages already loaded.
    */
   loadNextPage: (options?: UseInfiniteQueryLoadMoreOptions) => Promise<unknown>
 
@@ -166,19 +167,20 @@ export interface UseInfiniteQueryReturn<
   hasPreviousPage: ShallowRef<boolean>
 
   /**
-   * Load the previous page of data.
+   * Load the previous page of data. If it fails, call it again to load the
+   * same page: a refetch reloads only the pages already loaded.
    * Requires {@link UseInfiniteQueryOptions.getPreviousPageParam} to be defined.
    */
   loadPreviousPage: (options?: UseInfiniteQueryLoadMoreOptions) => Promise<unknown>
 }
 
 /**
- * Indicator for which page to load next. 0 means refetch all pages, 1 means
- * next page, -1 means previous page.
+ * Page to load in a single fetch: 1 for the next page, -1 for the previous
+ * one. Without it, a fetch reloads every cached page.
  *
  * @internal
  */
-type NextPageIndicator = 0 | 1 | -1
+type PageDirection = 1 | -1
 
 /**
  * Extensions added to the query entry for infinite queries. These are used to
@@ -203,13 +205,6 @@ type UseInfiniteQueryExtensions<TPageParam> = Pick<
    * @internal
    */
   previousPageParam: ShallowRef<TPageParam | null | undefined>
-
-  /**
-   * The next page that will be loaded: 0 for all pages, 1 for next page, and -1 for previous page
-   *
-   * @internal
-   */
-  nextPageIndicator: NextPageIndicator
 }
 
 /**
@@ -264,7 +259,6 @@ function createInfiniteQueryEntryExtensions(extensions: UseInfiniteQueryExtensio
   extensions.hasNextPage = computed(() => extensions.nextPageParam.value != null)
   extensions.previousPageParam = shallowRef<unknown | null | undefined>()
   extensions.hasPreviousPage = computed(() => extensions.previousPageParam.value != null)
-  extensions.nextPageIndicator = 0
 }
 
 /**
@@ -339,6 +333,111 @@ export function setInfiniteQueryData<TData = unknown, TError = ErrorDefault, TPa
 }
 
 /**
+ * Loads the pages of an infinite query entry. Loads a single page when a
+ * `direction` is given, or the first page if there is no data. Reloads every
+ * cached page otherwise.
+ *
+ * @param opts - options of the infinite query
+ * @param context - context of the current fetch
+ * @param direction - page to load in this fetch
+ * @internal
+ */
+async function loadPages<
+  TData,
+  TError,
+  TPageParam,
+  TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined,
+>(
+  opts: UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>,
+  context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>,
+  direction?: PageDirection,
+): Promise<UseInfiniteQueryData<TData, TPageParam>> {
+  const { entry } = context
+  const exts = entry.ext as unknown as UseInfiniteQueryExtensions<TPageParam>
+  const { data } = entry.state.value
+
+  let pages: TData[]
+  let pageParams: TPageParam[]
+  let pageParam: TPageParam | null | undefined
+
+  if (!direction && data?.pages.length) {
+    const pagesToRefetch = data.pages.length
+    pages = []
+    pageParams = []
+    pageParam = data.pageParams[0]!
+
+    for (let i = 0; i < pagesToRefetch; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- Each page needs the previous result.
+      const page = await opts.query({
+        ...context,
+        pageParam,
+      })
+
+      pages.push(page)
+      pageParams.push(pageParam)
+
+      if (i < pagesToRefetch - 1) {
+        const nextParam = opts.getNextPageParam(page, pages, pageParam, pageParams)
+
+        if (nextParam == null) {
+          break
+        }
+        pageParam = nextParam
+      }
+    }
+  } else {
+    // no data yet: load the first page
+    direction ||= 1
+
+    if (process.env.NODE_ENV !== 'production') {
+      if (direction < 0 && !opts.getPreviousPageParam) {
+        // calling the diagnostic reports it (console.warn) before throwing
+        throw diagnostics.PINIA_COLADA_R0008()
+      }
+    }
+
+    computePageParams(entry, data)
+
+    pageParam = (direction > 0 ? exts.nextPageParam : exts.previousPageParam).value
+
+    // there is nothing to load
+    if (pageParam == null && data) {
+      return data
+    }
+
+    pageParam ??= toValue(opts.initialPageParam)
+
+    const page = await opts.query({
+      ...context,
+      pageParam,
+    })
+
+    // we create copies to ensure the old versions are preserved
+    // where they are needed (e.g. devtools)
+    pages = data?.pages.slice() ?? []
+    pageParams = data?.pageParams.slice() ?? []
+
+    const arrayMethod = direction > 0 ? 'push' : 'unshift'
+    pages[arrayMethod](page)
+    pageParams[arrayMethod](pageParam)
+  }
+
+  if (opts.maxPages && pages.length > opts.maxPages) {
+    if (direction === -1) {
+      // loading previous pages: remove the newest pages
+      pages.splice(opts.maxPages)
+      pageParams.splice(opts.maxPages)
+    } else {
+      // remove the oldest pages
+      pages.splice(0, pages.length - opts.maxPages)
+      pageParams.splice(0, pageParams.length - opts.maxPages)
+    }
+  }
+
+  return { pages, pageParams }
+}
+
+/**
  * Store and merge paginated data into a single cache entry. Allows to handle
  * infinite scrolling.
  *
@@ -397,125 +496,11 @@ export function useInfiniteQuery<
       return {
         ...opts,
         key,
-        query: async (
+        query: (
           context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>,
         ) => {
-          const currentEntry = (entry = context.entry)
-          const exts = currentEntry.ext as unknown as UseInfiniteQueryExtensions<TPageParam>
-          const state = currentEntry.state.value
-          const { data } = state
-
-          // result of pages and params
-          let pages: TData[]
-          let pageParams: TPageParam[]
-          let pageParam: TPageParam | null | undefined
-
-          // if we never loaded, consider we want to load the first page
-          if (
-            (state.status === 'pending' ||
-              // edge case: data is empty, we want to fetch normally
-              !data?.pages.length) &&
-            !exts.nextPageIndicator
-          ) {
-            exts.nextPageIndicator = 1
-          }
-
-          const position = exts.nextPageIndicator > 0 ? -1 : 0
-
-          // the status was not pending so this is a manual refetch
-          if (
-            !exts.nextPageIndicator &&
-            // NOTE: at this point data cannot be undefined but this makes TS happy
-            data
-          ) {
-            const pagesToRefetch = data.pages.length
-            pages = []
-            pageParams = []
-
-            // there is at least one page because we check for data.pages.length
-            // above, so there is at least 1 pageParam
-            pageParam = data.pageParams[0]!
-
-            for (let i = 0; i < pagesToRefetch; i++) {
-              // oxlint-disable-next-line no-await-in-loop -- Each page needs the previous result.
-              const page = await opts.query({
-                ...context,
-                pageParam,
-              })
-
-              // TODO: throw if signal is aborted?
-
-              pages.push(page)
-              pageParams.push(pageParam)
-
-              if (i < pagesToRefetch - 1) {
-                const nextParam = opts.getNextPageParam(page, pages, pageParam, pageParams)
-
-                if (nextParam == null) {
-                  break
-                }
-                pageParam = nextParam
-              }
-            }
-          } else {
-            exts.nextPageIndicator = 0
-
-            if (process.env.NODE_ENV !== 'production') {
-              if (position === 0 && !opts.getPreviousPageParam) {
-                // calling the diagnostic reports it (console.warn) before throwing
-                throw diagnostics.PINIA_COLADA_R0008()
-              }
-            }
-
-            computePageParams(currentEntry, data)
-
-            pageParam = (position ? exts.nextPageParam : exts.previousPageParam).value
-
-            // there is nothing to load
-            if (pageParam == null && data) {
-              return data
-            }
-
-            pageParam ??= toValue(opts.initialPageParam)
-
-            let page: TData
-            try {
-              page = await opts.query({
-                ...context,
-                pageParam,
-              })
-            } catch (error) {
-              // keep loading the same page on the next fetch (e.g. retries) unless cancelled
-              if (!context.signal.aborted) exts.nextPageIndicator = position ? 1 : -1
-              throw error
-            }
-
-            // TODO: throw if signal is aborted?
-
-            // we create copies to ensure the old versions are preserved
-            // where they are needed (e.g. devtools)
-            pages = data?.pages.slice() ?? []
-            pageParams = data?.pageParams.slice() ?? []
-
-            const arrayMethod = position ? 'push' : 'unshift'
-            pages[arrayMethod](page)
-            pageParams[arrayMethod](pageParam)
-          }
-
-          // Apply maxPages limit
-          if (opts.maxPages && pages.length > opts.maxPages) {
-            if (position) {
-              // Loading next pages - trim from beginning (remove oldest pages)
-              pages.splice(0, pages.length - opts.maxPages)
-              pageParams.splice(0, pageParams.length - opts.maxPages)
-            } else {
-              // Loading previous pages - trim from end (remove newest pages)
-              pages.splice(opts.maxPages)
-              pageParams.splice(opts.maxPages)
-            }
-          }
-
-          return { pages, pageParams }
+          entry = context.entry
+          return loadPages(opts, context)
         },
 
         meta: {
@@ -531,14 +516,14 @@ export function useInfiniteQuery<
   computePageParams(entry)
 
   async function loadPage(
-    page: NextPageIndicator,
+    direction: PageDirection,
     { throwOnError, cancelRefetch = true }: UseInfiniteQueryLoadMoreOptions = {},
   ): Promise<unknown> {
     const opts = toValueWithArgs(options)
     const entry = queryCache.get(toValue(opts.key))
     if (!entry) {
       if (process.env.NODE_ENV !== 'production') {
-        diagnostics.PINIA_COLADA_R0009({ direction: page === -1 ? 'previous' : 'next' })
+        diagnostics.PINIA_COLADA_R0009({ direction: direction < 0 ? 'previous' : 'next' })
       }
       return null
     }
@@ -548,9 +533,13 @@ export function useInfiniteQuery<
       return entry.pending.refreshCall
     }
 
-    ;(entry.ext as unknown as UseInfiniteQueryExtensions<TPageParam>).nextPageIndicator = page
-
-    return queryCache.fetch(entry).catch(throwOnError ? undefined : noop)
+    // retries replay these options and load the same page again
+    return queryCache
+      .fetch(entry, {
+        ...entry.options!,
+        query: (context) => loadPages(opts, context as any, direction),
+      })
+      .catch(throwOnError ? undefined : noop)
   }
 
   // @ts-expect-error: the query contains the missing properties
