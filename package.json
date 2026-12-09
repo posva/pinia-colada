@@ -145,6 +145,16 @@
       ]
     },
     {
+      "name": "useInfiniteQuery",
+      "path": "dist/index.mjs",
+      "import": "{ useInfiniteQuery, PiniaColada }",
+      "ignore": [
+        "vue",
+        "pinia",
+        "@vue/devtools-api"
+      ]
+    },
+    {
       "name": "useQuery + useMutation",
       "path": "dist/index.mjs",
       "import": "{ useQuery, PiniaColada, useMutation }",
