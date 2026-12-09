@@ -149,7 +149,11 @@ This will keep only the 10 most recent pages in memory. When a new page is loade
 
 ## Invalidation and refetch
 
-Invalidating the infinite query invalidates the **whole entry**. Refetching will refetch the loaded pages.
+Invalidating the infinite query invalidates the **whole entry**. Every refetch (`refetch()`, invalidation, `refetchOnWindowFocus`, etc.) reloads the loaded pages one after the other, starting from the first page param. If `getNextPageParam()` returns `null` before the last loaded page, the remaining pages are removed.
+
+### When loading a page fails
+
+If `loadNextPage()` or `loadPreviousPage()` fails, the query has an `error` and `data` keeps the pages that were already loaded. A refetch does not load the failed page: it reloads the loaded pages. To load the failed page again, call `loadNextPage()` or `loadPreviousPage()` again. The [retry plugin](../plugins/official/retry.md#infinite-queries) does this automatically.
 
 ## SSR
 
