@@ -69,7 +69,7 @@ export function PiniaColadaAutoRefetch(
 
       // Schedule next refetch
       const timeout = setTimeout(() => {
-        if (entry?.active && entry.options && toValue(entry.options.enabled)) {
+        if (entry.active) {
           queryCache.fetch(entry).catch(console.error)
         }
       }, delayMs)
@@ -88,11 +88,7 @@ export function PiniaColadaAutoRefetch(
       }: UseQueryEntry<unknown, unknown, unknown>): number | false {
         const autoRefetchValue =
           !!options && _toValueWithArgs(options.autoRefetch ?? autoRefetch, state.value)
-        return (
-          !!options &&
-          toValue(options.enabled) &&
-          (autoRefetchValue === true ? options.staleTime! : autoRefetchValue)
-        )
+        return !!options && (autoRefetchValue === true ? options.staleTime! : autoRefetchValue)
       }
 
       // Trigger a fetch on creation to enable auto-refetch on initial load
