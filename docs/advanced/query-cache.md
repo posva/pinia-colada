@@ -23,7 +23,7 @@ As a rule of thumb, reach for a `*Queries` action first; drop down to precise ac
 
 ## Reading the cache: `get()` and `getEntries()`
 
-These are the foundations. They don't mutate and they don't subscribe; they return a snapshot of the cache at the time of the call. You can use them anywhere `useQueryCache()` is available.
+These are the foundations. They don't mutate and they don't subscribe; they return a snapshot of the cache at the time of the call. You can use them anywhere `useQueryCache()` is available. To read the state of a query reactively in a component, use [`useQueryState()`](/guide/queries.md#Reading-a-query-without-fetching-it) instead.
 
 - `get(key)` returns the entry for that key, or `undefined`. Use it when you have an exact key.
 - `getEntries(filters?)` returns every entry matching the filters. With no argument, it returns every entry in the cache.
