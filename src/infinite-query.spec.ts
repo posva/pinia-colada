@@ -462,7 +462,10 @@ describe('useInfiniteQuery', () => {
 
       await wrapper.vm.refetch()
 
-      expect(query.mock.calls.map(([context]) => context.pageParam)).toEqual([0, 1, 2])
+      expect(query).toHaveBeenCalledTimes(3)
+      expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({ pageParam: 0 }))
+      expect(query).toHaveBeenNthCalledWith(2, expect.objectContaining({ pageParam: 1 }))
+      expect(query).toHaveBeenNthCalledWith(3, expect.objectContaining({ pageParam: 2 }))
       expect(wrapper.vm.data).toEqual({
         pages: [
           [4, 5, 6],
