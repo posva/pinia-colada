@@ -254,6 +254,33 @@ const projects = queryCache.getQueryData(projectListQuery(api).key)
 await queryCache.refresh(queryCache.ensure(projectListQuery(api)))
 ```
 
+## Reading a query without fetching it
+
+Sometimes a component only needs to _show_ the data of a query that another component fetches. For example, a breadcrumb in the layout can show the name of the product that the product page loads. Calling `useQuery()` in the breadcrumb would also fetch the product, even on pages that don't need it. Use `useQueryState()` instead: it gives reactive access to the query's state through its key, and it never fetches.
+
+```vue twoslash
+<script setup lang="ts">
+import { useRoute } from 'vue-router'
+import { useQueryState } from '@pinia/colada'
+import { productDetailsQuery } from '@/queries/products'
+
+const route = useRoute()
+const { data: product } = useQueryState(
+  () => productDetailsQuery(route.params.productId as string).key,
+)
+</script>
+
+<template>
+  <span v-if="product">{{ product.name }}</span>
+</template>
+```
+
+Like `useQuery()`, it accepts a key or a getter that returns a key, and it updates when the key changes. If the key comes from `defineQueryOptions()`, `data` and `error` are typed automatically.
+
+It returns `state`, `data`, `error`, `status`, `asyncStatus`, and `isPending`. Until a query with that key is in the cache, all of them are `undefined`, except `isPending`, which is `true`. Then they update when the query is created and when it fetches.
+
+`useQueryState()` doesn't keep the query alive. When no component uses the query with `useQuery()`, the cache removes it after its `gcTime` and the values become `undefined` again.
+
 ## Refetching Queries
 
 You can manually trigger queries using the `refetch()` and `refresh()` methods. Both return a promise, with errors caught to prevent _Uncaught Promise Rejection_ errors when used directly in the template. They both return the `state` object, which contains the `status`, `data`, and `error` properties.
