@@ -40,7 +40,7 @@ const hasData = state.status === 'success' || state.data !== undefined
 const data = hasData ? state.data : (await queryCache.refresh(entry)).data
 ```
 
-Because `refresh()` reuses an in-flight request, concurrent callers share the same fetch. To also revalidate stale data in the background, refresh after reading the cache, without awaiting:
+Because `refresh()` reuses an in-flight request, concurrent callers share the same fetch. If that request is canceled while you await it, `refresh()` rejects when the `query` function uses `signal`; if the function ignores it, `refresh()` can resolve with the entry still `pending` and no data. Check the returned `status` if queries can be canceled during navigation. To also revalidate stale data in the background, refresh after reading the cache, without awaiting:
 
 ```ts
 if (hasData) {
