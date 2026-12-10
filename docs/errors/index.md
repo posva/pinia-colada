@@ -2,12 +2,14 @@
 
 Pinia Colada reports user-facing errors and warnings with stable diagnostic codes. Each code links to a page explaining what happened, how to fix it, and common causes. Codes are permanent: they are never renamed or reused.
 
-Codes follow the pattern `PC_XNNNN` where the letter indicates the area:
+Codes follow the pattern `PINIA_COLADA_XNNNN` where the letter indicates the area:
 
 - `R`: runtime
 - `C`: configuration
 - `B`: build
 - `D`: deprecation
+
+Plugins prefix codes with their own name, e.g. `PINIA_COLADA_CACHE_PERSISTER_R0001`.
 
 Most diagnostics are only reported during development and are removed from production builds.
 
@@ -32,3 +34,14 @@ Most diagnostics are only reported during development and are removed from produ
 | Code                             | Summary                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------ |
 | [PINIA_COLADA_C0001](./pinia_colada_c0001.md)        | Root pinia plugin not detected when installing `PiniaColada`             |
+
+## Cache persister
+
+Diagnostics from the [`@pinia/colada-plugin-cache-persister`](../plugins/official/cache-persister.md) package:
+
+| Code                                                                         | Summary                                              |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [PINIA_COLADA_CACHE_PERSISTER_R0001](./pinia_colada_cache_persister_r0001.md) | Failed to persist the query cache                    |
+| [PINIA_COLADA_CACHE_PERSISTER_R0002](./pinia_colada_cache_persister_r0002.md) | The `onStringifyError` handler threw                 |
+| [PINIA_COLADA_CACHE_PERSISTER_R0003](./pinia_colada_cache_persister_r0003.md) | Failed to parse the persisted cache                  |
+| [PINIA_COLADA_CACHE_PERSISTER_R0004](./pinia_colada_cache_persister_r0004.md) | The `onParseError` handler threw                     |

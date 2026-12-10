@@ -294,6 +294,28 @@ On top of that Pinia Colada is highly extensible. You can create your own plugin
             { text: 'PINIA_COLADA_R0009', link: '/errors/pinia_colada_r0009.html' },
             { text: 'PINIA_COLADA_R0010', link: '/errors/pinia_colada_r0010.html' },
             { text: 'PINIA_COLADA_R0011', link: '/errors/pinia_colada_r0011.html' },
+            {
+              text: 'Cache persister',
+              collapsed: true,
+              items: [
+                {
+                  text: 'PINIA_COLADA_CACHE_PERSISTER_R0001',
+                  link: '/errors/pinia_colada_cache_persister_r0001.html',
+                },
+                {
+                  text: 'PINIA_COLADA_CACHE_PERSISTER_R0002',
+                  link: '/errors/pinia_colada_cache_persister_r0002.html',
+                },
+                {
+                  text: 'PINIA_COLADA_CACHE_PERSISTER_R0003',
+                  link: '/errors/pinia_colada_cache_persister_r0003.html',
+                },
+                {
+                  text: 'PINIA_COLADA_CACHE_PERSISTER_R0004',
+                  link: '/errors/pinia_colada_cache_persister_r0004.html',
+                },
+              ],
+            },
           ],
         },
         {
@@ -302,6 +324,7 @@ On top of that Pinia Colada is highly extensible. You can create your own plugin
           items: [
             { text: 'Prefetching', link: '/cookbook/prefetching.html' },
             { text: 'Cache Persistence', link: '/cookbook/cache-persistence.html' },
+            { text: 'Query Hooks', link: '/cookbook/query-hooks.html' },
             { text: 'Testing', link: '/cookbook/testing.html' },
             { text: 'TanStack Query compat plugin', link: '/cookbook/tanstack-compat.html' },
             { text: 'Migrating from TanStack Query', link: '/cookbook/migration-tvq.html' },
