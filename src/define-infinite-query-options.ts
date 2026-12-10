@@ -2,22 +2,33 @@ import type {
   DefineInfiniteQueryOptions,
   UseInfiniteQueryData,
   UseInfiniteQueryOptions,
+  useInfiniteQuery,
 } from './infinite-query'
 import type { EntryKeyTagged } from './entry-keys'
+import type { UseQueryFnContext } from './query-options'
 import type { ErrorDefault } from './types-extension'
-import { useInfiniteQuery } from './infinite-query'
+import { toInfiniteQueryOptions } from './infinite-query'
 
 /**
  * Tagged version of {@link DefineInfiniteQueryOptions} that includes a key with
- * data type information.
+ * data type information. Its `query` loads the pages, so it can be used with
+ * the query cache like regular query options:
+ * `queryCache.refresh(queryCache.ensure(itemsQuery()))`.
  */
 export interface DefineInfiniteQueryOptionsTagged<
   TData = unknown,
   TError = ErrorDefault,
   TPageParam = unknown,
   TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined = undefined,
-> extends DefineInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial> {
+> extends Omit<DefineInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>, 'query'> {
   key: EntryKeyTagged<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>
+
+  /**
+   * Loads the pages of the infinite query.
+   */
+  query: (
+    context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>,
+  ) => Promise<UseInfiniteQueryData<TData, TPageParam>>
 }
 
 /**
@@ -95,6 +106,7 @@ export function defineInfiniteQueryOptions<
  * })
  *
  * queryCache.getQueryData(itemsQuery.key) // typed
+ * await queryCache.refresh(queryCache.ensure(itemsQuery))
  * ```
  *
  * @__NO_SIDE_EFFECTS__
@@ -104,5 +116,7 @@ export function defineInfiniteQueryOptions(
     | UseInfiniteQueryOptions<any, any, any, any>
     | ((...args: any[]) => UseInfiniteQueryOptions<any, any, any, any>),
 ) {
-  return setupOrOptions
+  return typeof setupOrOptions === 'function'
+    ? (...args: any[]) => toInfiniteQueryOptions(setupOrOptions(...args))
+    : toInfiniteQueryOptions(setupOrOptions)
 }

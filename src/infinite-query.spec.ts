@@ -578,6 +578,7 @@ describe('useInfiniteQuery', () => {
     // might be computed multiple times before and after fetching, just to
     // ensure that we're fetching the correct page.
     // expect(getNextPageParam).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.hasNextPage).toBe(true)
     expect(getNextPageParam).toHaveBeenCalledWith(
       [1, 2, 3], // lastPage
       [[1, 2, 3]], // allPages
@@ -590,6 +591,7 @@ describe('useInfiniteQuery', () => {
 
     // same as above
     // expect(getNextPageParam).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.hasNextPage).toBe(true)
     expect(getNextPageParam).toHaveBeenCalledWith(
       [4, 5, 6], // lastPage
       [
@@ -992,6 +994,7 @@ describe('useInfiniteQuery', () => {
     // might be computed multiple times before and after fetching, just to
     // ensure that we're fetching the correct page.
     // expect(getPreviousPageParam).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.hasPreviousPage).toBe(true)
     expect(getPreviousPageParam).toHaveBeenCalledWith(
       [7, 8, 9], // firstPage
       [[7, 8, 9]], // allPages
@@ -1004,6 +1007,7 @@ describe('useInfiniteQuery', () => {
 
     // same as above
     // expect(getPreviousPageParam).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.hasPreviousPage).toBe(true)
     expect(getPreviousPageParam).toHaveBeenCalledWith(
       [4, 5, 6], // firstPage
       [
@@ -1429,10 +1433,6 @@ describe('useInfiniteQuery', () => {
       serverApp.use(serverPinia)
       const serverQC = useQueryCache(serverPinia)
       serverQC.setQueryData(key, data)
-      serverQC.getEntries({ key }).forEach((entry) => {
-        // mark as infinite query for hydration
-        entry.meta.__i = true
-      })
 
       // Serialize (as Nuxt does in app:rendered hook)
       const serialized = serializeQueryCache(serverQC)
@@ -1448,7 +1448,7 @@ describe('useInfiniteQuery', () => {
           { pages: [[1, 2, 3]], pageParams: [0] },
           null,
           0,
-          { __i: true },
+          {},
         ],
       })
 
@@ -1474,7 +1474,7 @@ describe('useInfiniteQuery', () => {
 
     it('hasNextPage is false after hydration when no more pages are available', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[10, 11, 12]], pageParams: [3] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[10, 11, 12]], pageParams: [3] }, null, 0, {}],
       })
 
       const { wrapper } = mountSimple(
@@ -1499,7 +1499,7 @@ describe('useInfiniteQuery', () => {
 
     it('hasPreviousPage is true after hydration when previous pages are available', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[4, 5, 6]], pageParams: [1] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[4, 5, 6]], pageParams: [1] }, null, 0, {}],
       })
 
       const { wrapper } = mountSimple(
@@ -1524,7 +1524,7 @@ describe('useInfiniteQuery', () => {
 
     it('can loadNextPage after hydration', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, {}],
       })
 
       const { wrapper } = mountSimple(
@@ -1552,7 +1552,7 @@ describe('useInfiniteQuery', () => {
 
     it('avoids refetching if hydrated data is fresh', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, {}],
       })
 
       const { wrapper, query } = mountSimple(
@@ -1587,7 +1587,7 @@ describe('useInfiniteQuery', () => {
           },
           null,
           0,
-          { __i: true },
+          {},
         ],
       })
 
@@ -1640,7 +1640,7 @@ describe('useInfiniteQuery', () => {
 
     it('hasNextPage remains correct after hydration and stale data refetch', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, {}],
       })
 
       const { wrapper, query } = mountSimple(
@@ -1668,7 +1668,7 @@ describe('useInfiniteQuery', () => {
 
     it('hasNextPage is true after hydration with query disabled on client', async () => {
       const pinia = createPiniawithHydratedCache({
-        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, { __i: true }],
+        '["key"]': [{ pages: [[1, 2, 3]], pageParams: [0] }, null, 0, {}],
       })
 
       const { wrapper, query } = mountSimple(

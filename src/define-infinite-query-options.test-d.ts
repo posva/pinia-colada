@@ -71,6 +71,38 @@ describe('typed infinite query keys', () => {
       >()
     })
 
+    it('works with the query cache', async () => {
+      const optsDynamic = defineInfiniteQueryOptions((category: string) => ({
+        key: ['items', category] as const,
+        query: async ({ pageParam }) => ({ page: pageParam }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage) => lastPage.page + 1,
+      }))
+
+      const entry = queryCache.ensure(optsDynamic('books'))
+      expectTypeOf(entry.state.value.data).toEqualTypeOf<
+        UseInfiniteQueryData<{ page: number }, number> | undefined
+      >()
+
+      const state = await queryCache.refresh(entry)
+      expectTypeOf(state.data).toEqualTypeOf<
+        UseInfiniteQueryData<{ page: number }, number> | undefined
+      >()
+    })
+
+    it('useInfiniteQuery accepts defined options combined with other options', () => {
+      const optsDynamic = defineInfiniteQueryOptions((category: string) => ({
+        key: ['items', category] as const,
+        query: async ({ pageParam }) => [pageParam],
+        initialPageParam: 0,
+        getNextPageParam: (_lastPage, _allPages, lastPageParam) => lastPageParam + 1,
+      }))
+
+      const { data } = useInfiniteQuery(() => ({ ...optsDynamic('books'), enabled: true }))
+
+      expectTypeOf(data.value).toEqualTypeOf<UseInfiniteQueryData<number[], number> | undefined>()
+    })
+
     it('allows meta as object', () => {
       defineInfiniteQueryOptions({
         key: ['a'],
@@ -123,6 +155,18 @@ describe('typed infinite query keys', () => {
       setInfiniteQueryData(queryCache, optsDynamic('books').key, {
         // @ts-expect-error: wrong page type
         pages: [42],
+        pageParams: [0],
+      })
+    })
+
+    it('queryCache.setQueryData() checks the data with a defined key', () => {
+      queryCache.setQueryData(optsStatic.key, {
+        pages: [{ id: 0, items: [1, 2, 3] }],
+        pageParams: [0],
+      })
+      queryCache.setQueryData(optsStatic.key, {
+        // @ts-expect-error: wrong page type
+        pages: ['wrong'],
         pageParams: [0],
       })
     })
