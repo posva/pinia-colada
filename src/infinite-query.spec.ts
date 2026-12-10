@@ -408,6 +408,71 @@ describe('useInfiniteQuery', () => {
     expect(wrapper.vm.data?.pageParams).toEqual([1, 2])
   })
 
+  describe('initial data with more pages than maxPages', () => {
+    const initialData = () => ({
+      pages: [
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+      ],
+      pageParams: [0, 1, 2],
+    })
+
+    it('keeps maxPages pages when loading the next page', async () => {
+      const { wrapper } = mountSimple({ maxPages: 2, initialData })
+
+      await wrapper.vm.loadNextPage()
+
+      expect(wrapper.vm.data).toEqual({
+        pages: [
+          [7, 8, 9],
+          [10, 11, 12],
+        ],
+        pageParams: [2, 3],
+      })
+    })
+
+    it('keeps maxPages pages when loading the previous page', async () => {
+      const { wrapper } = mountSimple({
+        maxPages: 2,
+        initialData: () => ({
+          pages: [
+            [4, 5, 6],
+            [7, 8, 9],
+            [10, 11, 12],
+          ],
+          pageParams: [1, 2, 3],
+        }),
+        getPreviousPageParam: (_page, _pages, pageParam) => (pageParam > 0 ? pageParam - 1 : null),
+      })
+
+      await wrapper.vm.loadPreviousPage()
+
+      expect(wrapper.vm.data).toEqual({
+        pages: [
+          [1, 2, 3],
+          [4, 5, 6],
+        ],
+        pageParams: [0, 1],
+      })
+    })
+
+    it('refetches every page and keeps the last maxPages pages', async () => {
+      const { wrapper, query } = mountSimple({ maxPages: 2, initialData })
+
+      await wrapper.vm.refetch()
+
+      expect(query.mock.calls.map(([context]) => context.pageParam)).toEqual([0, 1, 2])
+      expect(wrapper.vm.data).toEqual({
+        pages: [
+          [4, 5, 6],
+          [7, 8, 9],
+        ],
+        pageParams: [1, 2],
+      })
+    })
+  })
+
   it('should refetch all pages sequentially when refreshing after being invalidated', async () => {
     const { wrapper, query, queryCache } = mountSimple()
 

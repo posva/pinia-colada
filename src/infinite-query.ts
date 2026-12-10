@@ -307,7 +307,7 @@ async function loadPages<TData, TError, TPageParam, TDataInitial>(
   // where they are needed (e.g. devtools)
   const pages = refetch ? [] : (data?.pages.slice() ?? [])
   const pageParams = refetch ? [] : (data?.pageParams.slice() ?? [])
-  const [add, remove] = direction > 0 ? (['push', 'shift'] as const) : (['unshift', 'pop'] as const)
+  const add = direction > 0 ? 'push' : 'unshift'
 
   for (let i = 0; i < (refetch || 1); i++) {
     let pageParam: TPageParam | null | undefined
@@ -322,15 +322,12 @@ async function loadPages<TData, TError, TPageParam, TDataInitial>(
     // oxlint-disable-next-line no-await-in-loop -- Each page needs the previous result.
     pages[add](await opts.q({ ...context, pageParam: pageParam! }))
     pageParams[add](pageParam!)
-
-    if (opts.maxPages && pages.length > opts.maxPages) {
-      // loading previous pages removes the newest page, otherwise the oldest
-      pages[remove]()
-      pageParams[remove]()
-    }
   }
 
-  return { pages, pageParams }
+  const max = opts.maxPages || Infinity
+  // loading previous pages keeps the oldest pages, otherwise the newest
+  const [start, end] = direction > 0 ? [-max] : [0, max]
+  return { pages: pages.slice(start, end), pageParams: pageParams.slice(start, end) }
 }
 
 /**
