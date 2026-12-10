@@ -540,6 +540,17 @@ describe('defineQuery', () => {
       expect(queryCache.get(['item', 'b'])?.active).toBe(true)
     })
 
+    it('does not refetch a disabled query when it is invalidated', async () => {
+      const query = vi.fn(async () => 'ok')
+      const useItem = defineQuery(() => useQuery({ key: ['item'], query, enabled: false }))
+      const { queryCache } = mountComponents(1, useItem)
+      await flushPromises()
+
+      await queryCache.invalidateQueries({ key: ['item'] })
+
+      expect(query).toHaveBeenCalledTimes(0)
+    })
+
     it('keeps the new entry active while a later component still uses it', async () => {
       const id = ref('a')
       const useItem = defineQuery(() =>

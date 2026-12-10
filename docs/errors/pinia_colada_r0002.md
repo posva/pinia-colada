@@ -35,7 +35,7 @@ const entry = queryCache.get(['todos'])
 if (entry) queryCache.remove(entry)
 
 // remove every matching entry (omit the filter to clear everything)
-// `active: false` skips entries still used by a mounted `useQuery()`,
+// `active: false` skips entries still used by a mounted and enabled `useQuery()`,
 // which would otherwise be recreated and refetched right away
 for (const entry of queryCache.getEntries({ key: ['todos'], active: false })) {
   queryCache.remove(entry)

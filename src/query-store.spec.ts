@@ -238,6 +238,18 @@ describe('Query Cache store', () => {
     scope.stop()
   })
 
+  it('warns when removing an entry used only by disabled consumers', () => {
+    const queryCache = useQueryCache()
+    const entry = queryCache.ensure({ key: ['key'], query: async () => 'ok' })
+    const consumer = { owner: effectScope(), enabled: () => false }
+    queryCache.track(entry, consumer)
+
+    queryCache.remove(entry)
+    expect('[PINIA_COLADA_R0010]').toHaveBeenWarnedTimes(1)
+
+    queryCache.untrack(entry, consumer)
+  })
+
   it('removing entries is reactive', async () => {
     const pinia = createPinia()
     const wrapper = mount(

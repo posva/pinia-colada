@@ -2021,6 +2021,28 @@ describe('useQuery', () => {
       expect(query).toHaveBeenCalledTimes(0)
     })
 
+    it('refetches when one useQuery() is enabled and another one is disabled', async () => {
+      const pinia = createPinia()
+      const query = vi.fn(async () => 'ok')
+      mount(
+        defineComponent({
+          render: () => null,
+          setup() {
+            useQuery({ key: ['key'], query })
+            // last call wins the entry options
+            useQuery({ key: ['key'], query, enabled: false })
+            return {}
+          },
+        }),
+        { global: { plugins: [pinia, PiniaColada] } },
+      )
+      await flushPromises()
+      query.mockClear()
+
+      await useQueryCache(pinia).invalidateQueries({ key: ['key'] })
+      expect(query).toHaveBeenCalledTimes(1)
+    })
+
     it('does not reject when a refetch fails', async () => {
       const { query, pinia, wrapper } = mountSimple({ key: ['key'] })
       await flushPromises()
@@ -2125,6 +2147,14 @@ describe('useQuery', () => {
       // to avoid warnings and because it should work
       w0.unmount()
       w1.unmount()
+    })
+
+    it('does not refetch queries only used by disabled components when invalidating all', async () => {
+      const { query, pinia } = mountSimple({ enabled: false })
+      await flushPromises()
+
+      await useQueryCache(pinia).invalidateQueries({ key: ['key'] }, 'all')
+      expect(query).toHaveBeenCalledTimes(0)
     })
 
     it('allows invalidating without refetching any query active or not', async () => {

@@ -4,7 +4,7 @@ Query invalidation is crucial for maintaining up-to-date data in your applicatio
 
 ## Invalidation via the Query Cache
 
-You can directly invalidate queries using the query cache. This marks matching queries as stale, prompting a refetch if it's active (i.e., currently used by a component). You can filter queries by `key`, `status`, `active`, and more.
+You can directly invalidate queries using the query cache. This marks matching queries as stale, prompting a refetch if it's active (i.e., currently used by at least one component where the query is enabled). You can filter queries by `key`, `status`, `active`, and more.
 
 ```ts twoslash
 import { useQueryCache } from '@pinia/colada'
