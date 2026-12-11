@@ -521,6 +521,32 @@ describe('defineQuery', () => {
       expect(queryCache.getQueryData(['item', 'b'])).toBe('ok')
     })
 
+    it('does not abort a pending query that moves to another useQuery()', async () => {
+      const page = ref(1)
+      const pending = Promise.withResolvers<string>()
+      const query = vi.fn((_page: number, _signal: AbortSignal) => pending.promise)
+      const useItem = defineQuery(() => {
+        useQuery({
+          key: () => ['page', page.value],
+          query: ({ signal }) => query(page.value, signal),
+        })
+        // prefetch the next page
+        useQuery({
+          key: () => ['page', page.value + 1],
+          query: ({ signal }) => query(page.value + 1, signal),
+        })
+      })
+      mountComponents(1, useItem)
+      await flushPromises()
+      const page2Signal = query.mock.calls.find(([p]) => p === 2)![1]
+
+      page.value = 2
+      await flushPromises()
+
+      expect(page2Signal.aborted).toBe(false)
+      expect(query.mock.calls.filter(([p]) => p === 2)).toHaveLength(1)
+    })
+
     it('does not refetch the previous key when it is invalidated', async () => {
       const id = ref('a')
       const query = vi.fn(async () => id.value)

@@ -118,10 +118,11 @@ export function defineQuery(optionsOrSetup: DefineQueryOptions | (() => unknown)
       watch(
         () => entries.map(([entry]) => entry.value),
         (entries) => {
+          // track first: an entry can move to another useQuery() and must not be aborted
+          entries.forEach((entry, i) => queryCache.track(entry, consumers[i]))
           trackedEntries.forEach((entry, i) => {
             if (entry !== entries[i]) queryCache.untrack(entry, consumers[i])
           })
-          entries.forEach((entry, i) => queryCache.track(entry, consumers[i]))
           trackedEntries = entries
         },
         { immediate: true },
