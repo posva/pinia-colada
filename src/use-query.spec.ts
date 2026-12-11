@@ -2157,6 +2157,15 @@ describe('useQuery', () => {
       expect(query).toHaveBeenCalledTimes(0)
     })
 
+    it('refetches unused queries last used by a disabled component when invalidating all', async () => {
+      const { wrapper, query, pinia } = mountSimple({ enabled: false })
+      await flushPromises()
+      wrapper.unmount()
+
+      await useQueryCache(pinia).invalidateQueries({ key: ['key'] }, 'all')
+      expect(query).toHaveBeenCalledTimes(1)
+    })
+
     it('allows invalidating without refetching any query active or not', async () => {
       const pinia = createPinia()
 

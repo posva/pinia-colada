@@ -895,6 +895,29 @@ describe('defineQuery', () => {
 
       wrapperB.unmount()
     })
+    it('refetches when a disabled useQuery() shares the key', async () => {
+      const pinia = createPinia()
+      const query = vi.fn(async () => 'todos')
+      const useTodos = defineQuery(() =>
+        useQuery({ key: ['todos'], query, refetchOnWindowFocus: 'always' }),
+      )
+      const global = { plugins: [pinia, PiniaColada] }
+      mount({ render: () => null, setup: () => ({ ...useTodos() }) }, { global })
+      mount(
+        {
+          render: () => null,
+          setup: () => ({ ...useQuery({ key: ['todos'], query, enabled: false }) }),
+        },
+        { global },
+      )
+      await flushPromises()
+      expect(query).toHaveBeenCalledTimes(1)
+
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(2)
+    })
   })
 
   // https://github.com/posva/pinia-colada/discussions/485
@@ -974,6 +997,27 @@ describe('defineQuery', () => {
       expect(postsQuery).toHaveBeenCalledTimes(1)
 
       wrapperB.unmount()
+    })
+    it('refetches when a disabled useQuery() shares the key', async () => {
+      const pinia = createPinia()
+      const query = vi.fn(async () => 'todos')
+      const useTodos = defineQuery(() => useQuery({ key: ['todos'], query, staleTime: 0 }))
+      const global = { plugins: [pinia, PiniaColada] }
+      mount({ render: () => null, setup: () => ({ ...useTodos() }) }, { global })
+      mount(
+        {
+          render: () => null,
+          setup: () => ({ ...useQuery({ key: ['todos'], query, staleTime: 0, enabled: false }) }),
+        },
+        { global },
+      )
+      await flushPromises()
+      expect(query).toHaveBeenCalledTimes(1)
+
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(2)
     })
   })
 

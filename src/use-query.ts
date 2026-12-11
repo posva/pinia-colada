@@ -174,7 +174,7 @@ export function useQuery<
   // we compute the entry here and reuse this across
   lastEntry = entry.value
   // Register this computed so defineQuery() can track key changes for every caller.
-  defineQueryEntry?.[0].push(entry)
+  defineQueryEntry?.[0].push([entry, enabled])
 
   // adapter that returns the entry state
   const errorCatcher = () => entry.value.state.value
