@@ -22,6 +22,36 @@ It's up to you to await it or not. If a component that uses this query is mounte
 
 Using `defineQueryOptions` is the recommended way to define queries that you want to prefetch, as it allows you to easily reference queries and **is type-safe**.
 
+## Returning cached data without waiting for a refetch
+
+`refresh()` waits for a refetch whenever the data is stale. In a route loader or a navigation guard, you often want to return whatever is already cached, even if it is stale, and only wait when the cache has no data.
+
+Combine `ensure()` with a read of the entry state, and only fall back to `refresh()` when there is no data:
+
+```ts
+import { useQueryCache } from '@pinia/colada'
+
+const queryCache = useQueryCache()
+const entry = queryCache.ensure(userListQuery)
+const state = entry.state.value
+// a successful query can resolve to `undefined`, so check the status too
+const hasData = state.status === 'success' || state.data !== undefined
+
+const data = hasData ? state.data : (await queryCache.refresh(entry)).data
+```
+
+Because `refresh()` reuses an in-flight request, concurrent callers share the same fetch. If that request is canceled while you await it, `refresh()` rejects when the `query` function uses `signal`; if the function ignores it, `refresh()` can resolve with the entry still `pending` and no data. Check the returned `status` if queries can be canceled during navigation. To also revalidate stale data in the background, refresh after reading the cache, without awaiting:
+
+```ts
+if (hasData) {
+  queryCache.refresh(entry).catch(() => {})
+}
+```
+
+Differently from `refresh(queryCache.ensure(options))`, which waits for stale data to be refetched, this only waits when there is no data.
+
+`refresh()` is a cache action and doesn't check `enabled`, so this recipe fetches even if the query is disabled. Only use it for queries that must load in the loader.
+
 ## Setting the data directly
 
 You can also set the data directly in the cache. This is useful when you get the data from another source rather than making a request:

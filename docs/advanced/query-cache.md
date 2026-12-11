@@ -86,6 +86,7 @@ queryCache.setQueriesData<Contact[]>(
 
 ## See also
 
+- [Prefetching queries](/cookbook/prefetching.md)
 - [Query Invalidation](/guide/query-invalidation.md)
 - [Optimistic Updates](/guide/optimistic-updates.md)
 - [Cancelling Queries](/guide/cancelling-queries.md)
