@@ -35,9 +35,13 @@ const entry = queryCache.get(['todos'])
 if (entry) queryCache.remove(entry)
 
 // remove every matching entry (omit the filter to clear everything)
-// `active: false` skips entries still used by a mounted `useQuery()`,
-// which would otherwise be recreated and refetched right away
-for (const entry of queryCache.getEntries({ key: ['todos'], active: false })) {
+// `active: false` alone still matches entries used by mounted but disabled
+// `useQuery()` calls, so also require that no consumer is tracking the entry
+for (const entry of queryCache.getEntries({
+  key: ['todos'],
+  active: false,
+  predicate: (entry) => entry.deps.size === 0,
+})) {
   queryCache.remove(entry)
 }
 ```
@@ -45,7 +49,7 @@ for (const entry of queryCache.getEntries({ key: ['todos'], active: false })) {
 Keep these pitfalls in mind:
 
 - `remove()` clears the entry's garbage-collection timeout and deletes it from the cache, but it does **not** abort an in-flight request. Call `queryCache.cancel(entry)` (or `cancelQueries(filters)`) first if a fetch might still be pending.
-- Removing an entry that is still **active** (used by a mounted `useQuery()`) will cause it to be recreated and refetched on the next access, so removing rarely makes sense for active entries — prefer `invalidateQueries()` there.
+- Removing an entry that is still in use, even by a disabled `useQuery()`, keeps it alive through the component's reference and lets it be recreated on the next access, so prefer `invalidateQueries()` for entries a mounted component still uses. See [Query Cache](/advanced/query-cache.md#combining-actions) for the same rule when clearing entries.
 - `getEntries()` with no filter returns every entry, and `getEntries({ key: ['todos'] })` matches the key _and all its children_. Pass `exact: true` to match only the exact key.
 
 ## Common causes

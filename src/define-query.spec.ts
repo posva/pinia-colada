@@ -521,6 +521,32 @@ describe('defineQuery', () => {
       expect(queryCache.getQueryData(['item', 'b'])).toBe('ok')
     })
 
+    it('does not abort a pending query that moves to another useQuery()', async () => {
+      const page = ref(1)
+      const pending = Promise.withResolvers<string>()
+      const query = vi.fn((_page: number, _signal: AbortSignal) => pending.promise)
+      const useItem = defineQuery(() => {
+        useQuery({
+          key: () => ['page', page.value],
+          query: ({ signal }) => query(page.value, signal),
+        })
+        // prefetch the next page
+        useQuery({
+          key: () => ['page', page.value + 1],
+          query: ({ signal }) => query(page.value + 1, signal),
+        })
+      })
+      mountComponents(1, useItem)
+      await flushPromises()
+      const page2Signal = query.mock.calls.find(([p]) => p === 2)![1]
+
+      page.value = 2
+      await flushPromises()
+
+      expect(page2Signal.aborted).toBe(false)
+      expect(query.mock.calls.filter(([p]) => p === 2)).toHaveLength(1)
+    })
+
     it('does not refetch the previous key when it is invalidated', async () => {
       const id = ref('a')
       const query = vi.fn(async () => id.value)
@@ -538,6 +564,17 @@ describe('defineQuery', () => {
       expect(queryCache.getQueryData(['item', 'a'])).toBe('a')
       expect(queryCache.get(['item', 'a'])?.active).toBe(false)
       expect(queryCache.get(['item', 'b'])?.active).toBe(true)
+    })
+
+    it('does not refetch a disabled query when it is invalidated', async () => {
+      const query = vi.fn(async () => 'ok')
+      const useItem = defineQuery(() => useQuery({ key: ['item'], query, enabled: false }))
+      const { queryCache } = mountComponents(1, useItem)
+      await flushPromises()
+
+      await queryCache.invalidateQueries({ key: ['item'] })
+
+      expect(query).toHaveBeenCalledTimes(0)
     })
 
     it('keeps the new entry active while a later component still uses it', async () => {
@@ -884,6 +921,29 @@ describe('defineQuery', () => {
 
       wrapperB.unmount()
     })
+    it('refetches when a disabled useQuery() shares the key', async () => {
+      const pinia = createPinia()
+      const query = vi.fn(async () => 'todos')
+      const useTodos = defineQuery(() =>
+        useQuery({ key: ['todos'], query, refetchOnWindowFocus: 'always' }),
+      )
+      const global = { plugins: [pinia, PiniaColada] }
+      mount({ render: () => null, setup: () => ({ ...useTodos() }) }, { global })
+      mount(
+        {
+          render: () => null,
+          setup: () => ({ ...useQuery({ key: ['todos'], query, enabled: false }) }),
+        },
+        { global },
+      )
+      await flushPromises()
+      expect(query).toHaveBeenCalledTimes(1)
+
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(2)
+    })
   })
 
   // https://github.com/posva/pinia-colada/discussions/485
@@ -963,6 +1023,27 @@ describe('defineQuery', () => {
       expect(postsQuery).toHaveBeenCalledTimes(1)
 
       wrapperB.unmount()
+    })
+    it('refetches when a disabled useQuery() shares the key', async () => {
+      const pinia = createPinia()
+      const query = vi.fn(async () => 'todos')
+      const useTodos = defineQuery(() => useQuery({ key: ['todos'], query, staleTime: 0 }))
+      const global = { plugins: [pinia, PiniaColada] }
+      mount({ render: () => null, setup: () => ({ ...useTodos() }) }, { global })
+      mount(
+        {
+          render: () => null,
+          setup: () => ({ ...useQuery({ key: ['todos'], query, staleTime: 0, enabled: false }) }),
+        },
+        { global },
+      )
+      await flushPromises()
+      expect(query).toHaveBeenCalledTimes(1)
+
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+
+      expect(query).toHaveBeenCalledTimes(2)
     })
   })
 

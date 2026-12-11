@@ -94,10 +94,10 @@ export function defineQuery(optionsOrSetup: DefineQueryOptions | (() => unknown)
     // subsequent calls to the composable returned by useQuery will not trigger the `useQuery()`,
     // this ensures the refetchOnMount option is respected
     if (definedState[0]) {
-      entries.forEach(({ value: entry }) => {
+      entries.forEach(([{ value: entry }, enabled]) => {
         // since defined query can be activated multiple times without executing useQuery,
         // we need to execute it here too
-        if (entry.options?.refetchOnMount && toValue(entry.options.enabled)) {
+        if (entry.options?.refetchOnMount && enabled()) {
           if (toValue(entry.options.refetchOnMount) === 'always') {
             // we catch the error to avoid unhandled rejections
             queryCache.fetch(entry).catch(noop)
@@ -111,17 +111,18 @@ export function defineQuery(optionsOrSetup: DefineQueryOptions | (() => unknown)
 
     if (currentScope) {
       definedState[1]++
-      const consumer = { owner: currentScope }
+      // one consumer per useQuery() so each entry knows if this caller enables it
+      const consumers = entries.map(([, enabled]) => ({ owner: currentScope, enabled }))
       let trackedEntries: UseQueryEntry[] = []
       // The setup runs once, but each caller needs a watcher in its own scope to follow key changes.
       watch(
-        entries,
+        () => entries.map(([entry]) => entry.value),
         (entries) => {
-          for (const entry of trackedEntries) {
-            // Another query may still use this entry. Untracking it could abort its pending request.
-            if (!entries.includes(entry)) queryCache.untrack(entry, consumer)
-          }
-          for (const entry of entries) queryCache.track(entry, consumer)
+          // track first: an entry can move to another useQuery() and must not be aborted
+          entries.forEach((entry, i) => queryCache.track(entry, consumers[i]))
+          trackedEntries.forEach((entry, i) => {
+            if (entry !== entries[i]) queryCache.untrack(entry, consumers[i])
+          })
           trackedEntries = entries
         },
         { immediate: true },
@@ -129,7 +130,7 @@ export function defineQuery(optionsOrSetup: DefineQueryOptions | (() => unknown)
       onScopeDispose(() => {
         // Computeds may point to a new key before this watcher runs.
         // Dispose the entries this caller actually tracked without evaluating a pending key change.
-        trackedEntries.forEach((entry) => queryCache.untrack(entry, consumer))
+        trackedEntries.forEach((entry, i) => queryCache.untrack(entry, consumers[i]))
         if (--definedState[1] < 1) {
           scope.pause()
           isPaused.value = true

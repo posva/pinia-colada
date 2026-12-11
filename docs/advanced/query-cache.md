@@ -32,7 +32,7 @@ Filters accept the following options:
 
 - `key`: a key prefix. Matches the key and its children.
 - `exact: true`: restrict to the exact key, excluding children. Requires `key`.
-- `active: true | false | null`: only entries currently in use by a component (or not).
+- `active: true | false | null`: only entries currently in use by at least one enabled component (or not). An entry used only by disabled `useQuery()` calls is inactive.
 - `stale: true | false | null`: only stale (or fresh) entries.
 - `status: 'pending' | 'success' | 'error' | null`: only entries with the given status.
 - `predicate: (entry) => boolean`: custom logic, runs after the other filters match.
@@ -52,7 +52,7 @@ queryCache.cancelQueries({ active: false })
 queryCache.getEntries({ active: false }).forEach((entry) => queryCache.remove(entry))
 ```
 
-Only remove entries that no component uses. Components that use an entry keep a reference to it, even after it is removed from the cache, so they keep showing its data. In development, `remove()` warns about this ([PINIA_COLADA_R0010](/errors/pinia_colada_r0010.md)). To refresh an active entry, invalidate it instead.
+Only remove entries that no component uses. `active: false` also matches entries that only disabled components use, so leave these pages first too. Components that use an entry keep a reference to it, even after it is removed from the cache, so they keep showing its data. In development, `remove()` warns about this ([PINIA_COLADA_R0010](/errors/pinia_colada_r0010.md)). To refresh an active entry, invalidate it instead.
 
 The same shape works to **clear private data on logout**. Queries like `['user', userId]` are usually only used on pages that need a logged-in user. Leave these pages first, so their entries become inactive, then remove the entries:
 

@@ -165,7 +165,7 @@ export function PiniaColadaRetry(
               const delayTime = typeof delay === 'function' ? delay(entry.retryCount) : delay
               queryEntry.when = 0
               entry.timeoutId = setTimeout(() => {
-                if (!queryEntry.active || toValue(queryEntry.options?.enabled) === false) {
+                if (!queryEntry.active) {
                   retryMap.delete(key)
                   queryEntry.ext.isRetrying.value = false
                   queryEntry.ext.retryCount.value = 0

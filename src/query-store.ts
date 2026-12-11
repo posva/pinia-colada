@@ -139,7 +139,7 @@ export interface UseQueryEntry<
   readonly stale: boolean
 
   /**
-   * Whether the query is currently being used by a Component or EffectScope (e.g. a store).
+   * Whether at least one enabled Component or EffectScope (e.g. a store) is using the query.
    */
   readonly active: boolean
 
@@ -194,7 +194,7 @@ export let currentDefineQueryEntry: DefineQueryEntry | undefined | null
 export type EntryConsumer =
   | ComponentInternalInstance
   | EffectScope
-  | { owner: ComponentInternalInstance | EffectScope }
+  | { owner: ComponentInternalInstance | EffectScope; enabled?: () => boolean }
 
 /**
  * Returns whether the entry is using a placeholder data.
@@ -256,8 +256,8 @@ export const QUERY_STORE_ID = '_pc_query'
  * @internal
  */
 type DefineQueryEntry = [
-  // Keep each useQuery() computed: a shared cache entry can hold another query's options.
-  entries: ComputedRef<UseQueryEntry>[],
+  // Keep each useQuery() computed and enabled getter: a shared cache entry can hold another query's options.
+  entries: [entry: ComputedRef<UseQueryEntry>, enabled: () => boolean][],
   returnValue: unknown,
   effect: EffectScope,
   paused: ShallowRef<boolean>,
@@ -355,7 +355,10 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
             return !this.options || !this.when || Date.now() >= this.when + this.options.staleTime
           },
           get active() {
-            return this.deps.size > 0
+            // TODO: 2028: use this.deps.values().some() (iterator helpers, Safari 18.4+)
+            return [...this.deps].some(
+              (c) => (c as { enabled?: () => boolean }).enabled?.() ?? true,
+            )
           },
         } satisfies UseQueryEntry<TData, TError, TDataInitial>)
       })!,
@@ -465,7 +468,7 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
    *
    * @param filters - filters to apply to the entries
    * @param refetchActive - whether to refetch active queries or not. Set
-   * to `'all'` to refetch all queries
+   * to `'all'` to also refetch unused queries. Queries whose consumers are all disabled are never refetched
    *
    * @see {@link invalidate}
    * @see {@link cancel}
@@ -476,8 +479,13 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
         getEntries(filters).map((entry) => {
           invalidate(entry)
           return (
-            (refetchActive === 'all' || (entry.active && refetchActive)) &&
-            toValue(entry.options?.enabled) &&
+            (entry.active
+              ? refetchActive
+              : // skip entries whose consumers are all disabled
+                refetchActive === 'all' &&
+                !entry.deps.size &&
+                // we need an entry.options to fetch
+                entry.options) &&
             // discard throws to simplify calling invalidateQueries within mutation hooks
             // https://github.com/posva/pinia-colada/issues/672
             fetch(entry).catch(() => {})
@@ -913,7 +921,7 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
    * @param entry - the entry of the query to remove
    */
   const remove = action((entry: UseQueryEntry) => {
-    if (process.env.NODE_ENV !== 'production' && entry.active) {
+    if (process.env.NODE_ENV !== 'production' && entry.deps.size) {
       diagnostics.PINIA_COLADA_R0010()
     }
     clearTimeout(entry.gcTimeout)

@@ -137,7 +137,6 @@ export function useQuery<
   const owner = hasCurrentInstance || getCurrentScope()
   // defineQuery() tracks each caller. Its shared setup must not track the first caller here.
   // Wrap the owner so that each call in the same owner is tracked separately.
-  const consumer = defineQueryEntry || !owner ? undefined : { owner }
   const isPaused = defineQueryEntry?.[3]
 
   const options = computed<UseQueryOptionsWithDefaults<TData, TError, TDataInitial>>(
@@ -148,6 +147,7 @@ export function useQuery<
       }) satisfies UseQueryOptionsWithDefaults<TData, TError, TDataInitial>,
   )
   const enabled = (): boolean => toValue(options.value.enabled)
+  const consumer = defineQueryEntry || !owner ? undefined : { owner, enabled }
 
   // NOTE: here we used to check if the same key was previously called with a different query
   // but it ended up creating too many false positives and was removed. We could add it back
@@ -174,7 +174,7 @@ export function useQuery<
   // we compute the entry here and reuse this across
   lastEntry = entry.value
   // Register this computed so defineQuery() can track key changes for every caller.
-  defineQueryEntry?.[0].push(entry)
+  defineQueryEntry?.[0].push([entry, enabled])
 
   // adapter that returns the entry state
   const errorCatcher = () => entry.value.state.value
