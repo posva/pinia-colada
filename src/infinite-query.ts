@@ -230,6 +230,10 @@ function getPageParam<TData, TPageParam>(
  * Use this when you need to set infinite query data before `useInfiniteQuery()` is mounted
  * (e.g. optimistic updates from a mutation on a different page).
  *
+ * @deprecated Use {@link QueryCache.setQueryData | `queryCache.setQueryData()`}
+ * instead. It infers the infinite query data type from keys defined with
+ * {@link defineInfiniteQueryOptions}.
+ *
  * @param queryCache - The query cache instance
  * @param key - The key of the infinite query
  * @param data - The data to set, or an updater function
