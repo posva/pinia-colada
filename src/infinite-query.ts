@@ -1,13 +1,17 @@
-import { computed, type EffectScope, shallowRef, toValue, type ShallowRef } from 'vue'
+import { computed, toValue, type ShallowRef } from 'vue'
 import type { tErrorSymbol, UseQueryFnContext, UseQueryOptions } from './query-options'
 import { useQuery } from './use-query'
 import type { UseQueryReturn } from './use-query'
 import type { ErrorDefault } from './types-extension'
-import { useQueryCache, type QueryCache, type UseQueryEntry } from './query-store'
+import { useQueryCache, type QueryCache } from './query-store'
 import { noop, toValueWithArgs } from './utils'
 import type { _RemoveMaybeRef } from './utils'
 import type { EntryKey, EntryKeyTagged } from './entry-keys'
 import { diagnostics } from './diagnostics'
+import type {
+  DefineInfiniteQueryOptionsTagged,
+  defineInfiniteQueryOptions,
+} from './define-infinite-query-options'
 
 /**
  * Structure of data stored for infinite queries.
@@ -183,130 +187,52 @@ export interface UseInfiniteQueryReturn<
 type PageDirection = 1 | -1
 
 /**
- * Extensions added to the query entry for infinite queries. These are used to
- * store the next and previous page parameters and whether there are next or
- * previous pages. They are created in the cache when the entry is created and
- * updated when the query is fetched.
- */
-type UseInfiniteQueryExtensions<TPageParam> = Pick<
-  UseInfiniteQueryReturn,
-  'hasNextPage' | 'hasPreviousPage'
-> & {
-  /**
-   * The next page parameter, computed based on the last page and all pages fetched
-   *
-   * @internal
-   */
-  nextPageParam: ShallowRef<TPageParam | null | undefined>
-
-  /**
-   * The previous page parameter, computed based on the first page and all pages fetched
-   *
-   * @internal
-   */
-  previousPageParam: ShallowRef<TPageParam | null | undefined>
-}
-
-/**
- * Type guard to check if a query entry is an infinite query entry.
- *
- * @param entry - The query entry to check.
+ * Options stored in the entry of an infinite query. `query` loads the pages and
+ * `q` loads a single page.
  *
  * @internal
  */
-function isInfiniteQueryEntry(
-  entry: UseQueryEntry<unknown, unknown, unknown>,
-): entry is UseQueryEntry<UseInfiniteQueryData<unknown, unknown>, unknown, any> & {
-  ext: UseInfiniteQueryExtensions<unknown>
-} {
-  return !!entry.meta.__i
-}
-
-const installedMap = new WeakMap()
-function PiniaColadaInfiniteQueryPlugin(scope: EffectScope, queryCache: QueryCache) {
-  if (!installedMap.has(queryCache)) {
-    queryCache.$onAction(({ name, args, after }) => {
-      if (name === 'extend') {
-        const [entry] = args
-        if (isInfiniteQueryEntry(entry)) {
-          scope.run(() => {
-            createInfiniteQueryEntryExtensions(entry.ext)
-          })
-          computePageParams(entry)
-        }
-      } else if (name === 'setEntryState') {
-        const [entry] = args
-        // entries created by setQueryData() are extended later, on ensure()
-        if (isInfiniteQueryEntry(entry) && entry.ext.nextPageParam) {
-          after(() => computePageParams(entry))
-        }
-      }
-    }, true)
-
-    installedMap.set(queryCache, true)
-  }
-}
-
-/**
- * Creates the extensions for an infinite query entry. These are used to store the
- * next and previous page parameters and whether there are next or previous pages.
- *
- * @param extensions - The extensions object to create.
- * @internal
- */
-function createInfiniteQueryEntryExtensions(extensions: UseInfiniteQueryExtensions<unknown>): void {
-  extensions.nextPageParam = shallowRef<unknown | null | undefined>()
-  extensions.hasNextPage = computed(() => extensions.nextPageParam.value != null)
-  extensions.previousPageParam = shallowRef<unknown | null | undefined>()
-  extensions.hasPreviousPage = computed(() => extensions.previousPageParam.value != null)
-}
-
-/**
- * Computes the next and previous page params of an infinite query entry from its data.
- *
- * @param entry - The infinite query entry.
- * @param data - The data to use, defaults to the entry's current data.
- * @internal
- */
-function computePageParams<
+type InfiniteQueryEntryOptions<TData, TError, TPageParam, TDataInitial> = UseInfiniteQueryOptions<
   TData,
   TError,
   TPageParam,
-  TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined,
->(
-  entry: UseQueryEntry<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial> | undefined,
-  data = entry?.state.value.data,
-): void {
-  if (!entry?.options) return
-  const opts = entry.options as UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>
-  const exts = entry.ext as unknown as UseInfiniteQueryExtensions<TPageParam>
-  const hasPages = data && data.pages.length > 0
-
-  exts.nextPageParam.value = hasPages
-    ? opts.getNextPageParam(
-        data.pages.at(-1)!,
-        data.pages,
-        data.pageParams.at(-1)!,
-        data.pageParams,
-      )
-    : null
-  exts.previousPageParam.value = hasPages
-    ? opts.getPreviousPageParam?.(
-        data.pages.at(0)!,
-        data.pages,
-        data.pageParams.at(0)!,
-        data.pageParams,
-      )
-    : null
+  // @ts-expect-error: TDataInitial is checked by the public types
+  TDataInitial
+> & {
+  q: UseInfiniteQueryOptions<TData, TError, TPageParam, any>['query']
 }
 
 /**
- * Sets the data of an infinite query entry in the cache. Unlike {@link QueryCache.setQueryData | `queryCache.setQueryData()`},
- * this function properly marks the entry as an infinite query and initializes the
- * infinite query extensions (`hasNextPage`, `hasPreviousPage`, etc.).
+ * Gets the page param to load the next or previous page.
+ *
+ * @param opts - options of the infinite query
+ * @param data - current data of the entry
+ * @param direction - page to load
+ * @internal
+ */
+function getPageParam<TData, TPageParam>(
+  opts: UseInfiniteQueryOptions<TData, any, TPageParam, any>,
+  data: UseInfiniteQueryData<TData, TPageParam> | undefined,
+  direction: PageDirection,
+): TPageParam | null | undefined {
+  if (!data?.pages.length) return null
+  const { pages, pageParams } = data
+  return direction > 0
+    ? opts.getNextPageParam(pages.at(-1)!, pages, pageParams.at(-1)!, pageParams)
+    : opts.getPreviousPageParam?.(pages[0]!, pages, pageParams[0]!, pageParams)
+}
+
+/**
+ * Sets the data of an infinite query entry in the cache. Same as
+ * {@link QueryCache.setQueryData | `queryCache.setQueryData()`} but typed for
+ * infinite queries.
  *
  * Use this when you need to set infinite query data before `useInfiniteQuery()` is mounted
  * (e.g. optimistic updates from a mutation on a different page).
+ *
+ * @deprecated Use {@link QueryCache.setQueryData | `queryCache.setQueryData()`}
+ * instead. It infers the infinite query data type from keys defined with
+ * {@link defineInfiniteQueryOptions}.
  *
  * @param queryCache - The query cache instance
  * @param key - The key of the infinite query
@@ -321,15 +247,32 @@ export function setInfiniteQueryData<TData = unknown, TError = ErrorDefault, TPa
         oldData: UseInfiniteQueryData<TData, TPageParam> | undefined,
       ) => UseInfiniteQueryData<TData, TPageParam>),
 ): void {
-  // Register the infinite query plugin (idempotent) so `ensure` creates
-  // the extra properties like hasNextPage, etc
-  PiniaColadaInfiniteQueryPlugin(queryCache._s, queryCache)
-
-  // Delegate to setQueryData for entry creation, state setting, and reactivity
   queryCache.setQueryData(key, data)
+}
 
-  // Mark the entry as an infinite query so the plugin recognizes it
-  queryCache.get(key)!.meta.__i = 1
+/**
+ * Transforms infinite query options into query options whose query loads the
+ * pages. Keeps the page query if the options are already transformed.
+ *
+ * @param opts - options of the infinite query
+ * @internal
+ */
+export function toInfiniteQueryOptions<
+  TData,
+  TError,
+  TPageParam,
+  TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined,
+>(
+  opts: UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>,
+): DefineInfiniteQueryOptionsTagged<TData, TError, TPageParam, TDataInitial> {
+  return {
+    ...opts,
+    q:
+      opts.query === (loadPages as unknown)
+        ? (opts as InfiniteQueryEntryOptions<TData, TError, TPageParam, TDataInitial>).q
+        : opts.query,
+    query: loadPages,
+  } as never
 }
 
 /**
@@ -337,105 +280,77 @@ export function setInfiniteQueryData<TData = unknown, TError = ErrorDefault, TPa
  * `direction` is given, or the first page if there is no data. Reloads every
  * cached page otherwise.
  *
- * @param opts - options of the infinite query
  * @param context - context of the current fetch
  * @param direction - page to load in this fetch
  * @internal
  */
-async function loadPages<
-  TData,
-  TError,
-  TPageParam,
-  TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined,
->(
-  opts: UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>,
-  context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>,
+async function loadPages<TData, TError, TPageParam, TDataInitial>(
+  context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, any>,
   direction?: PageDirection,
 ): Promise<UseInfiniteQueryData<TData, TPageParam>> {
   const { entry } = context
-  const exts = entry.ext as unknown as UseInfiniteQueryExtensions<TPageParam>
+  const opts = entry.options as unknown as InfiniteQueryEntryOptions<
+    TData,
+    TError,
+    TPageParam,
+    TDataInitial
+  >
   const { data } = entry.state.value
+  // number of pages to reload
+  const refetch = !direction && data?.pages.length
+  direction ||= 1
 
-  let pages: TData[]
-  let pageParams: TPageParam[]
-  let pageParam: TPageParam | null | undefined
-
-  if (!direction && data?.pages.length) {
-    const pagesToRefetch = data.pages.length
-    pages = []
-    pageParams = []
-    pageParam = data.pageParams[0]!
-
-    for (let i = 0; i < pagesToRefetch; i++) {
-      // oxlint-disable-next-line no-await-in-loop -- Each page needs the previous result.
-      const page = await opts.query({
-        ...context,
-        pageParam,
-      })
-
-      pages.push(page)
-      pageParams.push(pageParam)
-
-      if (i < pagesToRefetch - 1) {
-        const nextParam = opts.getNextPageParam(page, pages, pageParam, pageParams)
-
-        if (nextParam == null) {
-          break
-        }
-        pageParam = nextParam
-      }
+  if (process.env.NODE_ENV !== 'production') {
+    if (direction < 0 && !opts.getPreviousPageParam) {
+      // calling the diagnostic reports it (console.warn) before throwing
+      throw diagnostics.PINIA_COLADA_R0008()
     }
-  } else {
-    // no data yet: load the first page
-    direction ||= 1
-
-    if (process.env.NODE_ENV !== 'production') {
-      if (direction < 0 && !opts.getPreviousPageParam) {
-        // calling the diagnostic reports it (console.warn) before throwing
-        throw diagnostics.PINIA_COLADA_R0008()
-      }
-    }
-
-    computePageParams(entry, data)
-
-    pageParam = (direction > 0 ? exts.nextPageParam : exts.previousPageParam).value
-
-    // there is nothing to load
-    if (pageParam == null && data) {
-      return data
-    }
-
-    pageParam ??= toValue(opts.initialPageParam)
-
-    const page = await opts.query({
-      ...context,
-      pageParam,
-    })
-
-    // we create copies to ensure the old versions are preserved
-    // where they are needed (e.g. devtools)
-    pages = data?.pages.slice() ?? []
-    pageParams = data?.pageParams.slice() ?? []
-
-    const arrayMethod = direction > 0 ? 'push' : 'unshift'
-    pages[arrayMethod](page)
-    pageParams[arrayMethod](pageParam)
   }
 
-  if (opts.maxPages && pages.length > opts.maxPages) {
-    if (direction === -1) {
-      // loading previous pages: remove the newest pages
-      pages.splice(opts.maxPages)
-      pageParams.splice(opts.maxPages)
+  // we create copies to ensure the old versions are preserved
+  // where they are needed (e.g. devtools)
+  const pages = refetch ? [] : (data?.pages.slice() ?? [])
+  const pageParams = refetch ? [] : (data?.pageParams.slice() ?? [])
+  const add = direction > 0 ? 'push' : 'unshift'
+
+  for (let i = 0; i < (refetch || 1); i++) {
+    let pageParam: TPageParam | null | undefined
+    if (pages.length) {
+      pageParam = getPageParam(opts, { pages, pageParams }, direction)
+      // there is nothing to load
+      if (pageParam == null) break
     } else {
-      // remove the oldest pages
-      pages.splice(0, pages.length - opts.maxPages)
-      pageParams.splice(0, pageParams.length - opts.maxPages)
+      pageParam = refetch ? data!.pageParams[0] : toValue(opts.initialPageParam)
     }
+
+    // oxlint-disable-next-line no-await-in-loop -- Each page needs the previous result.
+    pages[add](await opts.q({ ...context, pageParam: pageParam! }))
+    pageParams[add](pageParam!)
   }
 
-  return { pages, pageParams }
+  const max = opts.maxPages || Infinity
+  // loading previous pages keeps the oldest pages, otherwise the newest
+  const [start, end] = direction > 0 ? [-max] : [0, max]
+  return { pages: pages.slice(start, end), pageParams: pageParams.slice(start, end) }
 }
+
+/**
+ * Store and merge paginated data into a single cache entry. Allows to handle
+ * infinite scrolling. Accepts options defined with
+ * {@link defineInfiniteQueryOptions} or a getter returning them.
+ *
+ * @param options - The infinite query options or a getter that returns them.
+ */
+export function useInfiniteQuery<
+  TData,
+  TError = ErrorDefault,
+  TPageParam = unknown,
+  TDataInitial extends UseInfiniteQueryData<TData, TPageParam> | undefined = undefined,
+>(
+  options:
+    | DefineInfiniteQueryOptionsTagged<TData, TError, TPageParam, TDataInitial>
+    | (() => DefineInfiniteQueryOptionsTagged<TData, TError, TPageParam, TDataInitial>),
+): UseInfiniteQueryReturn<TData, TError, TPageParam, TDataInitial>
 
 /**
  * Store and merge paginated data into a single cache entry. Allows to handle
@@ -476,51 +391,33 @@ export function useInfiniteQuery<
 >(
   options:
     | UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>
+    | DefineInfiniteQueryOptionsTagged<TData, TError, TPageParam, TDataInitial>
     // NOTE: not true technically but makes typing easier while being correct
-    | (() => UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>),
+    | (() =>
+        | UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>
+        | DefineInfiniteQueryOptionsTagged<TData, TError, TPageParam, TDataInitial>),
 ): UseInfiniteQueryReturn<TData, TError, TPageParam, TDataInitial> {
   const queryCache = useQueryCache()
-  // adds hasNextPage and hasPreviousPage to the entry when it's created in the cache
-  PiniaColadaInfiniteQueryPlugin(queryCache._s, queryCache)
-
-  let entry:
-    | UseQueryEntry<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>
-    | undefined
+  const getOptions = () =>
+    toValueWithArgs(options) as UseInfiniteQueryOptions<TData, TError, TPageParam, TDataInitial>
 
   const query = useQuery<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>(
-    // @ts-expect-error: FIXME: mismatch with TDataInitial and undefined somewhere
-    () => {
-      const opts = toValueWithArgs(options)
-      const key = toValue(opts.key)
-      entry = queryCache.get(key)
-      return {
-        ...opts,
-        key,
-        query: (
-          context: UseQueryFnContext<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>,
-        ) => {
-          entry = context.entry
-          return loadPages(opts, context)
-        },
-
-        meta: {
-          ...toValue(opts.meta),
-          __i: 1,
-        },
-      }
-      // satisfies DefineQueryOptions<UseInfiniteQueryData<TData, TPageParam>, TError, TDataInitial>
-    },
+    () => toInfiniteQueryOptions(getOptions()) as never,
   )
 
-  // if we have initial data, we need to set the next and previous page params
-  computePageParams(entry)
+  // placeholder data is not in the entry: there is no page to load after it
+  const hasPage = (direction: PageDirection) =>
+    computed(
+      () =>
+        !query.isPlaceholderData.value &&
+        getPageParam(getOptions(), query.data.value, direction) != null,
+    ) as unknown as ShallowRef<boolean>
 
   async function loadPage(
     direction: PageDirection,
     { throwOnError, cancelRefetch = true }: UseInfiniteQueryLoadMoreOptions = {},
   ): Promise<unknown> {
-    const opts = toValueWithArgs(options)
-    const entry = queryCache.get(toValue(opts.key))
+    const entry = queryCache.get(toValue(getOptions().key))
     if (!entry) {
       if (process.env.NODE_ENV !== 'production') {
         diagnostics.PINIA_COLADA_R0009({ direction: direction < 0 ? 'previous' : 'next' })
@@ -537,15 +434,15 @@ export function useInfiniteQuery<
     return queryCache
       .fetch(entry, {
         ...entry.options!,
-        query: (context) => loadPages(opts, context as any, direction),
+        query: (context) => loadPages(context as never, direction),
       })
       .catch(throwOnError ? undefined : noop)
   }
 
-  // @ts-expect-error: the query contains the missing properties
-  // and it's safer to add them in a plugin because they get scoped per entry
   return {
     ...query,
+    hasNextPage: hasPage(1),
+    hasPreviousPage: hasPage(-1),
     loadNextPage: (options?: UseInfiniteQueryLoadMoreOptions) => loadPage(1, options),
     loadPreviousPage: (options?: UseInfiniteQueryLoadMoreOptions) => loadPage(-1, options),
   }

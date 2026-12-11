@@ -155,6 +155,33 @@ Invalidating the infinite query invalidates the **whole entry**. Every refetch (
 
 If `loadNextPage()` or `loadPreviousPage()` fails, the query has an `error` and `data` keeps the pages that were already loaded. A refetch does not load the failed page: it reloads the loaded pages. To load the failed page again, call `loadNextPage()` or `loadPreviousPage()` again. The [retry plugin](../plugins/official/retry.md#infinite-queries) does this automatically.
 
+## Reusing infinite queries
+
+Like [`defineQueryOptions()`](./queries.md#Organizing-Queries), `defineInfiniteQueryOptions()` lets you define an infinite query once and reuse it. Its options work with the query cache like the options of a regular query: `ensure()` creates the entry and `refresh()` or `fetch()` loads its pages. For example, to [prefetch](../cookbook/prefetching.md) the first page in a loader or a navigation guard:
+
+```ts
+import { defineInfiniteQueryOptions, useQueryCache } from '@pinia/colada'
+
+export const itemsQuery = defineInfiniteQueryOptions((listId: string) => ({
+  key: ['lists', listId, 'items'],
+  initialPageParam: 1,
+  query: ({ pageParam }) => fetchItems(listId, pageParam),
+  getNextPageParam: (lastPage) => lastPage.nextPage ?? null,
+}))
+
+// in a loader
+const queryCache = useQueryCache()
+await queryCache.refresh(queryCache.ensure(itemsQuery(to.params.id)))
+```
+
+Then pass the same options to `useInfiniteQuery()`. It reuses the pages in the cache and gives you `loadNextPage()`:
+
+```ts
+const { data, loadNextPage, hasNextPage } = useInfiniteQuery(() => itemsQuery(route.params.id))
+```
+
+The key is typed, so `queryCache.getQueryData(itemsQuery(id).key)` returns the pages with the correct type and `queryCache.setQueryData(itemsQuery(id).key, data)` only accepts data with the shape `{ pages, pageParams }`.
+
 ## SSR
 
-SSR works like any other query: the infinite query is serialized as one entry. Typically you’ll prefetch the initial page, and optionally load more pages server-side if your UI requires it.
+SSR works like any other query: the infinite query is serialized as one entry. Typically you’ll prefetch the initial page, [like in a loader](#Reusing-infinite-queries), and optionally load more pages server-side if your UI requires it.
