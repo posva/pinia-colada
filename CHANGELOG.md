@@ -1,3 +1,13 @@
+## [2.0.3](https://github.com/posva/pinia-colada/compare/v2.0.2...v2.0.3) (2026-12-11)
+
+### Bug Fixes
+
+- entry.active should follow enabled ([#706](https://github.com/posva/pinia-colada/issues/706)) ([a857385](https://github.com/posva/pinia-colada/commit/a8573853642f91df16e9a196fadac77eda78a61a)), closes [#701](https://github.com/posva/pinia-colada/issues/701)
+
+### Performance Improvements
+
+- **infinite:** reduze bundle size by ~40% ([#704](https://github.com/posva/pinia-colada/issues/704)) ([c26de37](https://github.com/posva/pinia-colada/commit/c26de377e189ec60c6d470ac7b5645403ca04e0e))
+
 ## [2.0.2](https://github.com/posva/pinia-colada/compare/v2.0.1...v2.0.2) (2026-12-09)
 
 ### Bug Fixes
