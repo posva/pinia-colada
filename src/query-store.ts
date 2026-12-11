@@ -482,7 +482,10 @@ export const useQueryCache = /* @__PURE__ */ defineStore(QUERY_STORE_ID, ({ acti
             (entry.active
               ? refetchActive
               : // skip entries whose consumers are all disabled
-                refetchActive === 'all' && !entry.deps.size) &&
+                refetchActive === 'all' &&
+                !entry.deps.size &&
+                // we need an entry.options to fetch
+                entry.options) &&
             // discard throws to simplify calling invalidateQueries within mutation hooks
             // https://github.com/posva/pinia-colada/issues/672
             fetch(entry).catch(() => {})
