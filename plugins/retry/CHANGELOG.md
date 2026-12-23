@@ -1,3 +1,9 @@
+## [1.0.5](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-retry%401.0.4...%40pinia%2Fcolada-plugin-retry%401.0.5) (2026-12-23)
+
+### Bug Fixes
+
+- entry.active should follow enabled ([#706](https://github.com/posva/pinia-colada/issues/706)) ([a857385](https://github.com/posva/pinia-colada/commit/a8573853642f91df16e9a196fadac77eda78a61a)), closes [#701](https://github.com/posva/pinia-colada/issues/701)
+
 ## [1.0.4](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-retry%401.0.3...%40pinia%2Fcolada-plugin-retry%401.0.4) (2026-12-09)
 
 ### Bug Fixes

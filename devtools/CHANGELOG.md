@@ -1,3 +1,7 @@
+## [2.1.1](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-devtools%402.1.0...%40pinia%2Fcolada-devtools%402.1.1) (2026-12-23)
+
+- Style changes
+
 # [2.1.0](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-devtools%402.0.1...%40pinia%2Fcolada-devtools%402.1.0) (2026-10-30)
 
 ### Features

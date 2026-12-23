@@ -1,3 +1,9 @@
+## [1.2.2](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-nuxt%401.2.1...%40pinia%2Fcolada-nuxt%401.2.2) (2026-12-23)
+
+### Bug Fixes
+
+- **nuxt:** allow Nuxt 5 pre-releases ([#708](https://github.com/posva/pinia-colada/issues/708)) ([070af32](https://github.com/posva/pinia-colada/commit/070af325f184f8ce384b51e528d76ea9513e5754))
+
 ## [1.2.1](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-nuxt%401.2.0...%40pinia%2Fcolada-nuxt%401.2.1) (2026-10-30)
 
 ### Bug Fixes

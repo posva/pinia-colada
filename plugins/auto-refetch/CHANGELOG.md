@@ -1,3 +1,9 @@
+## [0.2.8](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-auto-refetch%400.2.7...%40pinia%2Fcolada-plugin-auto-refetch%400.2.8) (2026-12-23)
+
+### Bug Fixes
+
+- entry.active should follow enabled ([#706](https://github.com/posva/pinia-colada/issues/706)) ([a857385](https://github.com/posva/pinia-colada/commit/a8573853642f91df16e9a196fadac77eda78a61a)), closes [#701](https://github.com/posva/pinia-colada/issues/701)
+
 ## [0.2.7](https://github.com/posva/pinia-colada/compare/%40pinia%2Fcolada-plugin-auto-refetch%400.2.6...%40pinia%2Fcolada-plugin-auto-refetch%400.2.7) (2026-09-23)
 
 ### Bug Fixes
