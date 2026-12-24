@@ -38,7 +38,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # needed for changelogithub
 
@@ -103,17 +103,37 @@ jobs:
 
           echo "PREVIOUS_TAG=$PREVIOUS_TAG" >> $GITHUB_OUTPUT
 
+          # ========= Determine npm dist-tag =========
+          if [[ "$TAG" =~ ^v[0-9] ]]; then
+            VERSION="${TAG#v}"
+          else
+            VERSION="${TAG##*@}"
+          fi
+
+          if [[ "$VERSION" =~ -beta ]]; then
+            NPM_TAG="beta"
+          elif [[ "$VERSION" =~ -alpha ]]; then
+            NPM_TAG="alpha"
+          elif [[ "$VERSION" =~ -rc ]]; then
+            NPM_TAG="rc"
+          else
+            NPM_TAG="latest"
+          fi
+
+          echo "NPM_TAG=$NPM_TAG" >> $GITHUB_OUTPUT
+
           echo "Resolved:"
           echo "  TAG=$TAG"
           echo "  PKG_NAME=$PKG_NAME"
           echo "  PACKAGE_PATH=$PACKAGE_PATH"
           echo "  PREVIOUS_TAG=$PREVIOUS_TAG"
+          echo "  NPM_TAG=$NPM_TAG"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: pnpm
@@ -137,11 +157,11 @@ jobs:
         working-directory: ${{ steps.resolve.outputs.PACKAGE_PATH }}
 
       - name: Publish to NPM
-        run: pnpm publish --access public --no-git-checks
+        run: pnpm publish --access public --no-git-checks --tag ${{ steps.resolve.outputs.NPM_TAG }}
         working-directory: ${{ steps.resolve.outputs.PACKAGE_PATH }}
 
       - name: Generate GitHub Changelog
-        run: pnpx changelogithub --from "$FROM_TAG" --to "$TAG"
+        run: pnpx changelogithub@15.0.5 --from "$FROM_TAG" --to "$TAG"
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

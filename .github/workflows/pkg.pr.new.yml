@@ -1,5 +1,7 @@
 name: Publish Any Commit
 
+# PRs publish from pull_request, main from push: commit previews are immutable,
+# so each SHA must be published by only one event
 on:
   pull_request:
     branches:
@@ -20,8 +22,6 @@ on:
   push:
     branches:
       - main
-    tags:
-      - '!**'
     paths:
       - 'src/**'
       - 'package.json'
@@ -35,18 +35,22 @@ on:
       - 'devtools/devframe/**'
       - 'devtools/package.json'
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    if: "!startsWith(github.event.pull_request.title, 'renovate/')"
+    # head_ref is empty on push
+    if: github.repository == 'posva/pinia-colada' && !startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: pnpm
@@ -64,4 +68,4 @@ jobs:
         run: pnpm build:all
 
       - name: Release
-        run: pnpm dlx pkg-pr-new publish --compact --pnpm . './plugins/*' ./nuxt ./devtools
+        run: pnpm dlx pkg-pr-new publish --compact --pnpm . './plugins/*' ./nuxt ./devtools --packageManager=pnpm,npm,yarn
