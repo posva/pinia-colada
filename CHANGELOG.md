@@ -1,3 +1,9 @@
+## [2.0.4](https://github.com/posva/pinia-colada/compare/v2.0.3...v2.0.4) (2026-12-24)
+
+### Bug Fixes
+
+- ignore undefined object properties when matching keys ([#709](https://github.com/posva/pinia-colada/issues/709)) ([691b386](https://github.com/posva/pinia-colada/commit/691b386153aeddb42eb2dfebd0bb9e74a7ea47be))
+
 ## [2.0.3](https://github.com/posva/pinia-colada/compare/v2.0.2...v2.0.3) (2026-12-11)
 
 ### Bug Fixes
