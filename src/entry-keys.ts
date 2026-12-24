@@ -38,12 +38,15 @@ export function isSubsetOf(subsetKey: EntryKey, fullsetKey: EntryKey): boolean {
     : typeof subsetKey !== typeof fullsetKey
       ? false
       : subsetKey && fullsetKey && typeof subsetKey === 'object' && typeof fullsetKey === 'object'
-        ? Object.keys(subsetKey).every((key) =>
-            isSubsetOf(
-              // NOTE: this or making them `any` in the function signature
-              subsetKey[key as unknown as number] as EntryKey,
-              fullsetKey[key as unknown as number] as EntryKey,
-            ),
+        ? Object.keys(subsetKey).every(
+            (key) =>
+              // like in toCacheKey(), undefined properties of objects are ignored
+              (!Array.isArray(subsetKey) && subsetKey[key as unknown as number] === undefined) ||
+              isSubsetOf(
+                // NOTE: this or making them `any` in the function signature
+                subsetKey[key as unknown as number] as EntryKey,
+                fullsetKey[key as unknown as number] as EntryKey,
+              ),
           )
         : false
 }
