@@ -59,6 +59,20 @@ describe('find()', () => {
     expect([...find(map, ['g', 'h']).map((e) => e.data)]).toEqual(['gh'])
   })
 
+  it('ignores undefined properties in objects', () => {
+    const map = new Map<string, _TestEntry>()
+
+    map.set(...createEntry(['doc', { withComments: true }], 'with'))
+    map.set(...createEntry(['doc', { withComments: false }], 'without'))
+    map.set(...createEntry(['doc', {}], 'default'))
+
+    expect([...find(map, ['doc', { withComments: undefined }]).map((e) => e.data)]).toEqual([
+      'with',
+      'without',
+      'default',
+    ])
+  })
+
   it('works on empty', () => {
     const map = new Map<string, _TestEntry>()
     expect([...find(map, ['a', 'b']).map((e) => e.data)]).toEqual([])
