@@ -60,8 +60,8 @@
     "nuxi": "^4.2.0",
     "nuxt": "^4.7.1",
     "playwright-core": "^1.66.1",
-    "tsdown": "^0.23.11",
+    "tsdown": "^0.23.13",
     "typescript": "~6.0.3",
-    "vue-tsc": "^3.4.4"
+    "vue-tsc": "^3.4.5"
   }
 }

@@ -12,10 +12,10 @@ allowBuilds:
   unrs-resolver: false
   '@tailwindcss/oxide': true
 overrides:
-  '@nuxt/cli>@bomb.sh/tab': 0.0.22
-  '@nuxt/devtools': 4.1.0
-  nuxt>vue-router: 5.5.3
-  twoslash-vue: 0.3.7
+  '@nuxt/cli>@bomb.sh/tab': 0.0.24
+  '@nuxt/devtools': 4.4.0
+  nuxt>vue-router: 5.7.7
+  twoslash-vue: 0.3.10
 ignoreWorkspaceRootCheck: true
 shamefullyHoist: true
 virtualStoreType: global
